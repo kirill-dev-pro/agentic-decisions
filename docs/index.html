@@ -6,7 +6,7 @@
 <title>Agentic Decisions: read the decisions, not the diff</title>
 <meta name="description" content="Your coding agent writes down every choice you wouldn't have guessed from the task: what it picked, instead of what, and why. Review a pull request by its decisions, not by ten thousand changed lines.">
 <meta property="og:title" content="Agentic Decisions: read the decisions, not the diff">
-<meta property="og:description" content="A decision log your coding agent keeps in git, a Mac app to read it, and soon a decisions view for GitHub pull requests. Free and open source.">
+<meta property="og:description" content="A decision log your coding agent keeps in git, a Mac app to read it, and a Decisions tab for GitHub pull requests in Chrome. Free and open source.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kirill-dev-pro.github.io/agentic-decisions/">
 <meta property="og:site_name" content="Agentic Decisions">
@@ -202,8 +202,8 @@ h2 .dim { color: var(--mute); }
 .facts p { margin: 0; color: var(--ink-soft); font-size: 16px; }
 .facts code { font-size: 14px; color: var(--ink); }
 
-/* next: the extension */
-.next .split { align-items: center; }
+/* the extension: what the tab shows, and how to put it into the browser */
+.extension .split { align-items: center; }
 .lookout { display: block; width: clamp(150px, 18vw, 250px); height: auto; margin-inline: auto; animation: bob 7s ease-in-out infinite; }
 .pane { margin-top: 30px; padding: 0; overflow: hidden; }
 .tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid #e6e0d2; font-size: 14px; color: var(--mute); font-family: -apple-system, system-ui, sans-serif; }
@@ -213,6 +213,19 @@ h2 .dim { color: var(--mute); }
 .pane .body { padding: 14px 18px 18px; }
 .pane .entry { margin-top: 10px; }
 .pane .entry .h { font-size: 15px; }
+.pane .entry .f b { min-width: 0; margin-right: 6px; }
+.pane-sum { font-size: 13px; color: var(--mute); }
+.pane-group { margin: 14px 0 -2px; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); font-variation-settings: 'ROND' 100; }
+.get { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 80px); align-items: start; margin-top: clamp(56px, 7vw, 96px); padding: clamp(24px, 3vw, 40px); }
+.get h3 { margin: 0 0 10px; font-size: clamp(24px, 2.2vw, 31px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.get p { margin: 0; color: var(--ink-soft); }
+.get .ctas { margin-top: 24px; animation: none; }
+.get-steps { display: grid; gap: 18px; margin: 0; padding: 0 0 0 1.4em; color: var(--ink-soft); }
+.get-steps li::marker { font-weight: 700; color: var(--mute); }
+.get-steps b { color: var(--ink); font-weight: 700; }
+.get-steps code { font-size: 14px; color: var(--ink); }
+.addr { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; margin-top: 10px; padding: 6px 6px 6px 16px; border-radius: 12px; background: #1d2730; }
+.addr code { font-size: 14px; color: #dfe6e9; overflow-wrap: anywhere; }
 
 /* ---------- evening: the footer ---------- */
 .evening { position: relative; overflow: hidden; isolation: isolate; color: #fffaf0; padding: clamp(150px, 21vw, 320px) 0 clamp(64px, 8vw, 110px); }
@@ -373,16 +386,16 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
 
 /* skills: the command and the prompt, each in its own terminal */
 .terms { display: grid; gap: 18px; }
-.term .copy {
+button.copy {
   position: relative; z-index: 1; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 8px;
   background: rgb(255 255 255 / 0.08); color: #dfe6e9; font: 600 13px/1 var(--font); cursor: pointer; transition: background 0.3s var(--ease), color 0.3s var(--ease);
 }
-.term .copy:hover { background: rgb(255 255 255 / 0.16); }
-.term .copy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.term .copy .i-done { display: none; }
-.term .copy[data-done] { background: rgb(159 209 139 / 0.16); color: #9fd18b; }
-.term .copy[data-done] .i-copy { display: none; }
-.term .copy[data-done] .i-done { display: block; }
+button.copy:hover { background: rgb(255 255 255 / 0.16); }
+button.copy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+button.copy .i-done { display: none; }
+button.copy[data-done] { background: rgb(159 209 139 / 0.16); color: #9fd18b; }
+button.copy[data-done] .i-copy { display: none; }
+button.copy[data-done] .i-done { display: block; }
 .terms .term-body { font-size: 14px; }
 .term.claude .term-body { padding: 14px 16px 16px; }
 .prompt { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; box-shadow: inset 0 0 0 1px #3c4a55; line-height: 1.6; overflow-wrap: anywhere; }
@@ -401,7 +414,7 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
 @media (max-width: 960px) {
   .top .wrap { grid-template-columns: 1fr auto; }
   .nav { display: none; }
-  .split, .steps, .facts, .trio, .versus { grid-template-columns: minmax(0, 1fr); }
+  .split, .steps, .facts, .trio, .versus, .get { grid-template-columns: minmax(0, 1fr); }
   .versus .note { position: static; width: auto; margin: -8px auto -4px; }
   .versus .note svg { transform: rotate(60deg); width: 80px; height: 56px; }
   .row { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -444,7 +457,7 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
       <a href="#how">How it works</a>
       <a href="#skills">Skills</a>
       <a href="#app">App</a>
-      <a href="#next">Next</a>
+      <a href="#extension">Extension</a>
     </nav>
     <div class="right">
       <a class="btn small light" href="https://github.com/kirill-dev-pro/agentic-decisions"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>GitHub</a>
@@ -657,10 +670,10 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
         </article>
         <article class="sheet thing reveal">
           <img class="spot tall" src="img/balloon.webp" alt="" width="420" height="698" loading="lazy">
-          <span class="kicker">For your team · <span class="soon">Coming next</span></span>
+          <span class="kicker">For your team</span>
           <h3>The browser extension</h3>
           <p>A Decisions tab on every GitHub pull request: the diff of the choices made along the way, next to the diff of the code.</p>
-          <div class="go"><a class="btn small light" href="#next">What it will do <span class="arrow" aria-hidden="true">→</span></a></div>
+          <div class="go"><a class="btn small light" href="#extension">Install it <span class="arrow" aria-hidden="true">→</span></a></div>
         </article>
       </div>
     </div>
@@ -729,23 +742,39 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
     </div>
   </section>
 
-  <section id="next" class="next" aria-labelledby="next-title">
+  <section id="extension" class="extension" aria-labelledby="extension-title">
     <img class="deco cloud-c" src="img/cloud-small.webp" alt="" width="312" height="194" loading="lazy">
     <div class="wrap">
       <div class="split">
         <div class="reveal">
-          <span class="soon">Coming next</span>
-          <h2 id="next-title" style="margin-top:18px">The decisions view <span class="dim">for GitHub.</span></h2>
-          <p class="intro">A browser extension that adds a Decisions tab to a pull request. If the repository keeps a log, you see the diff of the decisions: what was chosen in this branch, what replaced what, and which choices the agent made on its own.</p>
+          <span class="soon">New · for Chrome</span>
+          <h2 id="extension-title" style="margin-top:18px">The decisions view <span class="dim">for GitHub.</span></h2>
+          <p class="intro">A browser extension that adds a Decisions tab to a pull request. If the repository keeps a log, you see the diff of the decisions: what was chosen in this branch, what replaced what, and which choices the agent made on its own. It reads the pull request with your GitHub session, so private repositories work too, with no token.</p>
           <div class="sheet pane" aria-hidden="true">
             <div class="tabs"><span>Conversation</span><span>Commits</span><span>Files changed</span><span class="on">Decisions <b>3</b></span></div>
             <div class="body">
-              <div class="entry default"><div class="badge">agent's decision · new</div><div class="h">Emails go through Resend, not another email service</div></div>
-              <div class="entry developer"><div class="badge">developer's decision · replaces one</div><div class="h">Reminders are stored on disk, not in process memory</div></div>
+              <div class="pane-sum">3 decisions across 12 changed files · the agent made 1 on its own</div>
+              <div class="pane-group">Worth a look</div>
+              <div class="entry default"><div class="badge">Agent's decision</div><div class="h">Emails go through Resend, not another email service</div></div>
+              <div class="pane-group">For the record</div>
+              <div class="entry developer"><div class="badge">Developer's decision</div><div class="h">Reminders are stored on disk, not in process memory</div><div class="f"><b>supersedes</b>Reminders wait in process memory</div></div>
             </div>
           </div>
         </div>
         <img class="lookout reveal" src="img/balloon.webp" alt="" width="420" height="698" loading="lazy">
+      </div>
+      <div class="sheet get reveal">
+        <div>
+          <h3>Install it by hand, for now</h3>
+          <p>It isn't in the Chrome Web Store yet. Chrome, Edge, Brave, Arc and other Chromium browsers can load it from a folder.</p>
+          <div class="ctas"><a class="btn small ink" href="https://github.com/kirill-dev-pro/agentic-decisions/archive/refs/heads/main.zip"><svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6.5 11 12 16.5 17.5 11"/><path d="M5 20h14"/></svg>Download ZIP</a></div>
+        </div>
+        <ol class="get-steps">
+          <li><b>Unzip the archive.</b> It holds the whole repository; the extension is the <code>decisions-extension</code> folder inside.</li>
+          <li><b>Open the extensions page</b> and turn on <b>Developer mode</b> in its corner.
+            <div class="addr"><code data-copy>chrome://extensions</code><button class="copy" type="button"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><svg class="i-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Copy</span></button></div></li>
+          <li><b>Click Load unpacked</b> and choose the <code>decisions-extension</code> folder. Then open a pull request in a repository with a <code>decisions/</code> folder: the tab is next to Files changed.</li>
+        </ol>
       </div>
     </div>
   </section>
@@ -761,13 +790,14 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
           <a class="btn ink" href="#skills">Add it to a project <span class="arrow" aria-hidden="true">→</span></a>
           <a class="btn light" href="https://github.com/kirill-dev-pro/agentic-decisions/releases/latest/download/Decisions.zip">Download for Mac</a>
         </div>
-        <small>Free and open source, MIT license. The skills, a Mac app in Swift, and a browser extension next.</small>
+        <small>Free and open source, MIT license. The skills, a Mac app in Swift and a browser extension for Chrome.</small>
       </div>
       <div class="end">
         <nav class="links" aria-label="Footer">
           <a href="#how">How it works</a>
           <a href="#skills">Skills</a>
           <a href="#app">App</a>
+          <a href="#extension">Extension</a>
           <a href="https://github.com/kirill-dev-pro/agentic-decisions">GitHub</a>
           <a href="https://github.com/kirill-dev-pro/agentic-decisions/blob/main/LICENSE">MIT license</a>
         </nav>
@@ -785,11 +815,11 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
   addEventListener('scroll', onScroll, { passive: true })
   onScroll()
 
-  // copy buttons: the command or the prompt in the same terminal. The label says Copied right away;
+  // copy buttons: the command, the prompt or the address next to them. The label says Copied right away;
   // if the clipboard refuses, the text gets selected and the label asks for ⌘C instead.
-  for (const button of document.querySelectorAll('.term .copy')) {
+  for (const button of document.querySelectorAll('button.copy')) {
     const label = button.querySelector('span')
-    const source = button.closest('.term').querySelector('[data-copy]')
+    const source = button.closest('.term, .addr').querySelector('[data-copy]')
     let timer
     const show = (text) => {
       button.setAttribute('data-done', '')

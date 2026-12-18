@@ -93,7 +93,15 @@ The tool and the rule templates are copied into the app at build time, so the ap
 
 The tab appears only in repositories that keep a log in `decisions/`. The extension reads the pull request the way you see it: it takes the diff from `github.com/<owner>/<repo>/pull/<n>.diff` and the files of the branch from `github.com/<owner>/<repo>/raw/<commit>/<path>` with your GitHub session, so private repositories work without a token. Nothing is sent anywhere else. The tab is read-only for now: marks are still put in the app or in the file.
 
-Until it is in the Chrome Web Store, install it from the repository: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `decisions-extension` folder.
+It isn't in the Chrome Web Store yet, so load it from a folder:
+
+1. Clone the repository, or download [the archive of `main`](https://github.com/kirill-dev-pro/agentic-decisions/archive/refs/heads/main.zip) and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode** in the top right corner.
+3. Click **Load unpacked** and choose the `decisions-extension` folder.
+
+Open a pull request in a repository that keeps a log: the **Decisions** tab is next to **Files changed**. Chrome runs the extension from that folder, so don't move or delete it.
+
+To pick up a new version, update the folder (`git pull`, or unzip a fresh archive over it), click the reload arrow on the extension's card in `chrome://extensions` and reload the GitHub tab. If the tab misbehaves, the card's **Errors** button lists what went wrong, and **Inspect views: service worker** opens the console of the part that reads GitHub.
 
 `decisions-extension/pack.sh` builds `dist/Decisions-for-GitHub.zip` for the store. The extension keeps its own copy of the log parser, because the tool has to stay a single file that is copied into projects; `node decisions-extension/test/parity.mjs` checks that both see the same decisions on every commit of this repository's log.
 
