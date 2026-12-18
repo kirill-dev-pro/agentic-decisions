@@ -87,6 +87,16 @@ open decisions-app/dist/Decisions.app
 
 The tool and the rule templates are copied into the app at build time, so the app can also install the log into a new project. `decisions-app/release.sh` builds a release: signed with a Developer ID, notarized, as `dist/release/Decisions.zip` for the GitHub release.
 
+## Browser extension
+
+`decisions-extension/` adds a **Decisions** tab to GitHub pull requests in Chrome and other Chromium browsers. It shows what `show` shows for a branch: the entries the pull request adds or edits, grouped into "Worth a look", "Waiting for the agent" and "For the record", the changes that often hide an unrecorded choice (a new dependency, a new environment setting, a schema change), and issues with the entries. Each entry links to its line in "Files changed".
+
+The tab appears only in repositories that keep a log in `decisions/`. The extension reads the pull request the way you see it: it takes the diff from `github.com/<owner>/<repo>/pull/<n>.diff` and the files of the branch from `github.com/<owner>/<repo>/raw/<commit>/<path>` with your GitHub session, so private repositories work without a token. Nothing is sent anywhere else. The tab is read-only for now: marks are still put in the app or in the file.
+
+Until it is in the Chrome Web Store, install it from the repository: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `decisions-extension` folder.
+
+`decisions-extension/pack.sh` builds `dist/Decisions-for-GitHub.zip` for the store. The extension keeps its own copy of the log parser, because the tool has to stay a single file that is copied into projects; `node decisions-extension/test/parity.mjs` checks that both see the same decisions on every commit of this repository's log.
+
 ## Languages
 
 English is the primary language, Russian is supported as the second one.

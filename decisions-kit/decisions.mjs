@@ -498,7 +498,8 @@ function addedLines(base, target) {
       header = true;
       file = null;
     } else if (header && line.startsWith('+++ ')) {
-      file = line === '+++ /dev/null' ? null : line.slice(6);
+      // К имени с пробелом git дописывает табуляцию.
+      file = line === '+++ /dev/null' ? null : line.slice(6).replace(/\t$/, '');
     } else if (line.startsWith('@@')) {
       header = false;
     } else if (!header && file && line.startsWith('+')) {

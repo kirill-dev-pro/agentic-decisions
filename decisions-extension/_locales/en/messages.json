@@ -1,0 +1,4 @@
+{
+  "name": { "message": "Agentic Decisions for GitHub" },
+  "description": { "message": "A Decisions tab on GitHub pull requests: what the agent chose along the way and what each choice rests on, next to the diff." }
+}

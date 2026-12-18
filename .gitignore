@@ -6,3 +6,6 @@ decisions-app/dist/
 /demo/
 
 .DS_Store
+
+# Архив расширения
+decisions-extension/dist/

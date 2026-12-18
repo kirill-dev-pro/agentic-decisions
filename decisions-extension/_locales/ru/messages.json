@@ -1,0 +1,4 @@
+{
+  "name": { "message": "Agentic Decisions для GitHub" },
+  "description": { "message": "Вкладка «Решения» в pull request на GitHub: что агент выбрал по ходу работы и на чём основан каждый выбор, рядом с диффом." }
+}
