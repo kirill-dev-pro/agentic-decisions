@@ -43,6 +43,8 @@ struct ContentView: View {
         }
         .sheet(isPresented: $updater.showRelease) { UpdateSheet() }
         .onAppear {
+            // Приложение, запущенное не щелчком, может так и не стать активным: проверяем и при открытии окна.
+            updater.checkIfDue()
             // Служебный запуск для снимка окна настроек: --settings.
             if CommandLine.arguments.contains("--settings") { openWindow(id: SettingsView.windowID) }
         }
