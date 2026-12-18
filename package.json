@@ -1,0 +1,19 @@
+{
+  "name": "agentic-decisions",
+  "version": "0.2.0",
+  "description": "A decision log for coding agents: what was chosen, instead of what, and what the choice is based on.",
+  "license": "MIT",
+  "author": "kcrz (https://kcrz.dev)",
+  "homepage": "https://kirill-dev-pro.github.io/agentic-decisions/",
+  "repository": "github:kirill-dev-pro/agentic-decisions",
+  "type": "module",
+  "bin": {
+    "agentic-decisions": "decisions-kit/decisions.mjs"
+  },
+  "files": [
+    "decisions-kit/"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

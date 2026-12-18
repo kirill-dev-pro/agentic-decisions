@@ -42,12 +42,15 @@ At the start of each session the agent runs `node decisions/.tool/decisions.mjs 
 
 ## Install into a project
 
-Requires Node 18 or later. No dependencies.
+Requires Node 18 or later. No dependencies. In the project folder:
 
 ```sh
-git clone https://github.com/kirill-dev-pro/agentic-decisions
-node agentic-decisions/decisions-kit/decisions.mjs init /path/to/project
+npx github:kirill-dev-pro/agentic-decisions init
 ```
+
+Or ask Claude Code: "Read https://kirill-dev-pro.github.io/agentic-decisions/install.md and set up Agentic Decisions in this project."
+
+From a clone, the same is `node decisions-kit/decisions.mjs init /path/to/project`.
 
 This puts the rules into `decisions/README.md`, review instructions into `decisions/EDITOR.md`, the log language into `decisions/config.json` and a copy of the tool into `decisions/.tool/`, and adds a block pointing to the rules to `AGENTS.md` and `CLAUDE.md`. Add `--journal ru` to keep the log in Russian. Running it again with `--force` updates the rules and the tool and leaves log entries alone. With `--commit-rules` the change is committed on its own, without touching other uncommitted work.
 
@@ -67,16 +70,22 @@ Before merging, you can open a new agent session and say "Follow decisions/EDITO
 
 ## Mac app
 
-`decisions-app/` is a SwiftUI app that shows the logs of several projects: tasks, branches not merged yet, and decisions grouped into "Worth a look", "Waiting for the agent" and "For the record". Each entry has **Agree** and **Redo…** buttons. Requires macOS 13 and the Xcode Command Line Tools.
+**[Download Decisions for Mac](https://github.com/kirill-dev-pro/agentic-decisions/releases/latest/download/Decisions.zip)**: macOS 13 or later, signed with a Developer ID and notarized by Apple. Unzip it and move it to Applications.
+
+`decisions-app/` is a SwiftUI app that shows the logs of several projects: tasks, branches not merged yet, and decisions grouped into "Worth a look", "Waiting for the agent" and "For the record". Each entry has **Agree** and **Redo…** buttons.
 
 Each project has its own page in Settings (⌘,): the log language, the state of the agent instructions, and the files the rules block lives in. A new version of the app can bring new agent instructions. Projects that still have the old ones get a badge in the sidebar and a banner listing what's new, with an **Update** button. Installing the log, updating the instructions and changing the log language are committed right away, in a separate commit that holds only the log rules and the rules block; other uncommitted changes in the project are left alone.
+
+The app updates itself. It asks the GitHub API for the latest release when it starts, at most every six hours (you can turn this off in Settings), shows **New version** at the bottom of the sidebar, and installs it in one click: it downloads `Decisions.zip`, checks that it is signed by the same developer, replaces itself and restarts.
+
+To build it yourself you need the Xcode Command Line Tools:
 
 ```sh
 decisions-app/build.sh
 open decisions-app/dist/Decisions.app
 ```
 
-The tool and the rule templates are copied into the app at build time, so the app can also install the log into a new project.
+The tool and the rule templates are copied into the app at build time, so the app can also install the log into a new project. `decisions-app/release.sh` builds a release: signed with a Developer ID, notarized, as `dist/release/Decisions.zip` for the GitHub release.
 
 ## Languages
 

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var updater: Updater
     @Environment(\.openWindow) private var openWindow
 
     private var branch: String? {
@@ -38,7 +39,9 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             store.refresh()
+            updater.checkIfDue()
         }
+        .sheet(isPresented: $updater.showRelease) { UpdateSheet() }
         .onAppear {
             // Служебный запуск для снимка окна настроек: --settings.
             if CommandLine.arguments.contains("--settings") { openWindow(id: SettingsView.windowID) }
@@ -70,6 +73,7 @@ struct ContentView: View {
 /// Проекты раскрываются, под каждым лежат его пункты.
 struct Sidebar: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var updater: Updater
 
     var body: some View {
         List(selection: Binding(get: { store.selection }, set: { store.select($0) })) {
@@ -90,6 +94,8 @@ struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
+          VStack(spacing: 0) {
+            UpdateRow()
             Button {
                 store.chooseFolder()
             } label: {
@@ -102,6 +108,17 @@ struct Sidebar: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .help(tr("Добавить проект (⌘O)", "Add Project (⌘O)"))
+          }
+        }
+        // Ответ на проверку обновлений, которую человек запустил сам. Отдельно от alert окна,
+        // чтобы два alert на одном виде не мешали друг другу.
+        .alert(
+            tr("Обновления", "Updates"),
+            isPresented: Binding(get: { updater.message != nil }, set: { if !$0 { updater.message = nil } })
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(updater.message ?? "")
         }
     }
 }

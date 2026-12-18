@@ -18,6 +18,13 @@ xcrun actool Assets.xcassets --compile "$APP/Contents/Resources" --platform maco
   --minimum-deployment-target 13.0 --accent-color AccentColor \
   --output-partial-info-plist "$(mktemp)" > /dev/null
 if [ -f AppIcon.icns ]; then cp AppIcon.icns "$APP/Contents/Resources/"; fi
-codesign --force --sign - "$APP" 2>/dev/null
+# Подпись. По умолчанию ad hoc, для своей машины. release.sh передаёт SIGN_ID с Developer ID:
+# тогда с hardened runtime и меткой времени, без них нотаризация не пройдёт.
+SIGN_ID=${SIGN_ID:--}
+case "$SIGN_ID" in
+  -) codesign --force --sign - "$APP" ;;
+  *) codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP" ;;
+esac
+codesign --verify --strict "$APP"
 
 echo "Готово: $(pwd)/$APP"

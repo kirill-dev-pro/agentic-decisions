@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct DecisionsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = AppStore()
+    @StateObject private var updater = Updater()
     /// Читаем настройку здесь, чтобы меню и заголовок окна сменили язык вместе с остальным.
     @AppStorage(Lang.key) private var language = Lang.systemChoice
 
@@ -32,11 +33,15 @@ struct DecisionsApp: App {
         Window(tr("Решения", "Decisions"), id: "main") {
             ContentView()
                 .environmentObject(store)
+                .environmentObject(updater)
                 .frame(minWidth: 820, minHeight: 520)
                 .onAppear { store.start(delegate: delegate) }
         }
         .defaultSize(width: 1120, height: 780)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button(tr("Проверить обновления…", "Check for Updates…")) { updater.check(userInitiated: true) }
+            }
             CommandGroup(replacing: .appSettings) {
                 SettingsButton(store: store)
             }
@@ -54,6 +59,7 @@ struct DecisionsApp: App {
         Window(tr("Настройки", "Settings"), id: SettingsView.windowID) {
             SettingsView()
                 .environmentObject(store)
+                .environmentObject(updater)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -153,6 +159,7 @@ struct FormNote: View {
 
 struct GeneralSettings: View {
     @AppStorage(Lang.key) private var language = Lang.systemChoice
+    @EnvironmentObject private var updater: Updater
 
     var body: some View {
         Form {
@@ -166,6 +173,28 @@ struct GeneralSettings: View {
                 FormNote(tr(
                     "Меню приложения сменят язык после перезапуска. Язык, на котором агенты пишут журнал, у каждого проекта свой: он в настройках проекта.",
                     "The app menus switch language after a restart. The language agents write the log in is set per project, in the project's settings."
+                ))
+            }
+            Section {
+                LabeledContent(tr("Версия", "Version"), value: Updater.currentVersion)
+                Toggle(tr("Проверять обновления автоматически", "Check for updates automatically"), isOn: Binding(
+                    get: { updater.autoCheck },
+                    set: { updater.autoCheck = $0 }
+                ))
+                HStack {
+                    Button(tr("Проверить сейчас", "Check Now")) { updater.check(userInitiated: true) }
+                    if let release = updater.available {
+                        Button(tr("Установить \(release.version)…", "Install \(release.version)…")) { updater.showRelease = true }
+                    }
+                    Spacer()
+                    UpdateStatus()
+                }
+            } header: {
+                Text(tr("Обновления", "Updates"))
+            } footer: {
+                FormNote(tr(
+                    "Приложение спрашивает GitHub о последнем релизе не чаще раза в шесть часов. Новая версия ставится, только если подписана тем же разработчиком.",
+                    "The app asks GitHub for the latest release at most every six hours. A new version is installed only if it is signed by the same developer."
                 ))
             }
         }
