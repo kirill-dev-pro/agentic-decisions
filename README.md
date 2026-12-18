@@ -4,7 +4,7 @@
 
 A decision log for working with coding agents. While it writes code, the agent records every choice a person wouldn't have guessed from the task: what was chosen, instead of what, and what the choice is based on. The project owner reads the log instead of the diff and sees right away which decisions the agent made on its own, without comparing options or asking anyone.
 
-The name is a working title.
+The name is a working title. Site: https://kirill-dev-pro.github.io/agentic-decisions/
 
 ![The Mac app: a task with one decision worth a look, one marked for redo, and one for the record](decisions-app/screenshot.png)
 
