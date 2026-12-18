@@ -49,7 +49,7 @@ git clone https://github.com/kirill-dev-pro/agentic-decisions
 node agentic-decisions/decisions-kit/decisions.mjs init /path/to/project
 ```
 
-This puts the rules into `decisions/README.md`, review instructions into `decisions/EDITOR.md` and a copy of the tool into `decisions/.tool/`, and adds a block pointing to the rules to `AGENTS.md` and `CLAUDE.md`. Running it again with `--force` updates the rules and the tool and leaves log entries alone.
+This puts the rules into `decisions/README.md`, review instructions into `decisions/EDITOR.md`, the log language into `decisions/config.json` and a copy of the tool into `decisions/.tool/`, and adds a block pointing to the rules to `AGENTS.md` and `CLAUDE.md`. Add `--journal ru` to keep the log in Russian. Running it again with `--force` updates the rules and the tool and leaves log entries alone.
 
 Then, inside the project:
 
@@ -80,9 +80,9 @@ The tool and the rule templates are copied into the app at build time, so the ap
 
 English is the primary language, Russian is supported as the second one.
 
-- The app follows the system language; you can switch it in Settings.
-- The tool's messages follow the language of the project's rules, or `--lang en|ru`.
-- The rules are installed in English by default (`init --lang ru` for Russian; the app uses its interface language). A project keeps the language of its rules when they are updated.
+- **Agent rules are always in English.** They are the same for every project, whatever language people speak.
+- **The log language is a project setting.** It is the language the agent writes entries in and people put marks in. It is stored in `decisions/config.json`, set on install (`init --journal ru`, English by default; the app uses its interface language) and kept when the rules are updated. The rules get a "Language of the log" section with the field and type names in that language. In the app, right-click a project to change it.
+- **The app follows the system language**, and you can switch it in Settings. The tool's messages follow the log language, or `--lang en|ru`.
 
 This project keeps its own log in [`decisions/`](decisions/), in Russian.
 

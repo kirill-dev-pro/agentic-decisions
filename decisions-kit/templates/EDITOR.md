@@ -2,7 +2,7 @@
 
 These instructions are for the agent that reviews entries before a merge. Follow them in a new session, without the context of the one where the code was written. Your value is that you see exactly what a reader of the log will see.
 
-First read `{{DIR}}/README.md`: the entries were written by those rules.
+First read `{{DIR}}/README.md`: the entries were written by those rules. Entries are in {{LANGUAGE}}, the language of the log; keep it when you add or fix entries.
 
 ## Steps
 

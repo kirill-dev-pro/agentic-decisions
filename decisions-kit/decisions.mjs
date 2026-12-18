@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 // Растёт, когда меняются правила или команды, на которые они ссылаются.
 // По нему приложение понимает, что копия утилиты в проекте устарела.
-const VERSION = 2;
+const VERSION = 3;
 
 const SELF = fs.realpathSync(fileURLToPath(import.meta.url));
 const SELF_DIR = path.dirname(SELF);
@@ -20,18 +20,30 @@ const VENDORED = path.basename(SELF_DIR) === '.tool';
 const LANGS = ['en', 'ru'];
 
 // Язык сообщений: --lang, иначе язык журнала проекта, иначе английский.
-// Записи журнала пишутся на языке его правил, а не на языке сообщений.
+// Правила для агента всегда на английском. Язык журнала — настройка проекта:
+// на нём агент пишет записи, а человек ставит отметки.
 let LANG = 'en';
 const t = (ru, en) => (LANG === 'ru' ? ru : en);
 // count(3, ['запись', 'записи', 'записей'], ['entry', 'entries']) → «3 записи» или «3 entries».
 const count = (n, ru, en) => `${n} ${LANG === 'ru' ? plural(n, ...ru) : n === 1 ? en[0] : en[1]}`;
 
-// Язык правил узнаём по заголовку README.md в папке журнала.
+// Язык журнала хранится в config.json папки журнала.
+function readConfig(journalDir) {
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(journalDir, 'config.json'), 'utf8'));
+    return config && typeof config === 'object' && !Array.isArray(config) ? config : {};
+  } catch {
+    return {};
+  }
+}
+
 function detectLang(journalDir) {
+  const { language } = readConfig(journalDir);
+  if (LANGS.includes(language)) return language;
+  // Журналы, поставленные до config.json, писались на языке своих правил: смотрим их заголовок.
   try {
     const head = fs.readFileSync(path.join(journalDir, 'README.md'), 'utf8').split('\n', 1)[0];
     if (/журнал решений/i.test(head)) return 'ru';
-    if (/decision log/i.test(head)) return 'en';
   } catch {
     // README нет: язык не известен
   }
@@ -1101,6 +1113,8 @@ function buildListing() {
     initialized,
     // Копия утилиты в проекте старее этой: правила не знают о новых командах, например об отметках.
     rulesOutdated: initialized && rulesVersion() < VERSION,
+    // На каком языке в проекте пишутся записи.
+    journalLanguage: initialized ? detectLang(path.join(ROOT, DIR)) ?? 'en' : null,
     branch,
     defaultBranch: main,
     journalTotal: journalTotal(),
@@ -1389,7 +1403,6 @@ function cmdTodo(pos, opt) {
     return;
   }
 
-  const tool = `node ${DIR}/.tool/decisions.mjs`;
   const out = [bold(t(`Человек просит переделать: ${open.length}`, `Asked to redo: ${open.length}`))];
   for (const { task, r } of open) {
     out.push('', `  ${bold(r.heading)}`);
@@ -1400,14 +1413,8 @@ function cmdTodo(pos, opt) {
   out.push(
     '',
     t(
-      `Прежде чем браться за задачу, перескажи эти отметки человеку и спроси, что с ними делать: переделать сейчас, отложить или оставить как есть.
-- Переделать: сделай и допиши в файл текущей задачи новую запись с полем «заменяет: <заголовок старой записи>» и основанием «решено разработчиком» с его словами в кавычках. Отметка закроется сама.
-- Отложить: ничего не меняй, в следующей сессии отметка появится здесь снова.
-- Оставить как есть: ${tool} mark <файл>:<строка> agree`,
-      `Before you start on the task, tell the person about these marks and ask what to do: redo now, postpone, or keep as is.
-- Redo: make the change and add a new entry to the current task file with "supersedes: <old entry heading>" and a "developer's decision" basis quoting their words. The mark closes by itself.
-- Postpone: change nothing; the mark will show up here again next session.
-- Keep as is: ${tool} mark <file>:<line> agree`,
+      `Перескажи их человеку и спроси, что делать: переделать сейчас, отложить или оставить как есть. Как поступить в каждом случае, написано в ${DIR}/README.md, раздел «Marks from a person».`,
+      `Tell the person about these and ask what to do: redo now, postpone, or keep as is. What to do in each case is in ${DIR}/README.md, section “Marks from a person”.`,
     ),
   );
   console.log(out.join('\n'));
@@ -1424,7 +1431,7 @@ function findRecord(target, heading) {
   const text = fs.readFileSync(full, 'utf8');
   const doc = parseFile(text, rel);
   if (heading) {
-    const found = doc.records.filter((r) => r.heading === heading);
+    const found = doc.records.filter((r) => r.heading.normalize('NFC') === heading.normalize('NFC'));
     if (found.length === 1) return { full, rel, text, rec: found[0] };
     throw new Fail(
       found.length
@@ -1529,6 +1536,38 @@ function printMark(result, opt) {
 
 // ---- установка
 
+const LANGUAGE_NAMES = { en: 'English', ru: 'Russian' };
+const LANGUAGE_NAMES_RU = { en: 'английский', ru: 'русский' };
+
+// Правила написаны на английском, а записи — на языке журнала. Этот раздел говорит агенту,
+// как называются поля и типы на языке журнала. У английского журнала названия те же.
+function languageSection(lang) {
+  const name = LANGUAGE_NAMES[lang];
+  const head = `## Language of the log
+
+This log is kept in ${name}. Write the task statement, entry headings and field values in ${name}, whatever language these rules are in. The language is set in \`{{DIR}}/config.json\`.`;
+  if (lang === 'en') return head;
+  const field = (en, local) => `| \`${en}\` | \`${local}\` |`;
+  const rows = [
+    field('Task:', 'Постановка:'),
+    field('instead:', 'вместо:'),
+    field('basis:', 'основание:'),
+    field('supersedes:', 'заменяет:'),
+    field('mark:', 'отметка:'),
+    ...BASIS_TYPES.filter((b) => b.id !== 'human').map((b) => field(b.en, b[lang])),
+    ...MARK_TYPES.map((m) => field(m.en, m[lang])),
+  ];
+  return `${head}
+
+Field names, basis types and marks are written in ${name} too. The rules below use the English names; in the log, use these:
+
+| In these rules | In the log |
+|---|---|
+${rows.join('\n')}
+
+Older entries may use earlier type names (\`по умолчанию\`, \`пробовал\`, \`ограничение\`, \`сказал человек\`). Don't fix them; write new entries with the names above.`;
+}
+
 function upsertBlock(file, block) {
   const abs = path.join(ROOT, file);
   const existing = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : '';
@@ -1547,20 +1586,31 @@ function cmdInit(pos, opt) {
   if (VENDORED) throw new Fail(t('init запускается из набора, а не из копии внутри проекта', 'Run init from the kit, not from the copy inside a project'));
   setup(path.resolve(pos[0] ?? '.'), opt.dir);
 
-  // Язык правил выбирают один раз, при установке. Обновление сохраняет язык журнала,
-  // даже если сообщения просят на другом: журнал пишут агенты и читает команда.
-  const rulesLang = detectLang(path.join(ROOT, DIR)) ?? opt.lang ?? 'en';
-  LANG = opt.lang ?? rulesLang;
+  // Правила одни на всех, на английском. Язык журнала: --journal, иначе тот, что уже стоит
+  // в проекте, иначе язык сообщений. Обновление правил язык журнала не меняет.
+  const journal = path.join(ROOT, DIR);
+  const journalLanguage = opt.journal ?? detectLang(journal) ?? opt.lang ?? 'en';
+  LANG = opt.lang ?? journalLanguage;
 
   const template = (name) =>
-    fs.readFileSync(path.join(SELF_DIR, 'templates', rulesLang, name), 'utf8').replaceAll('{{DIR}}', DIR);
-  const journal = path.join(ROOT, DIR);
+    fs
+      .readFileSync(path.join(SELF_DIR, 'templates', name), 'utf8')
+      .replaceAll('{{LANGUAGE_SECTION}}', () => languageSection(journalLanguage).trim())
+      .replaceAll('{{LANGUAGE}}', LANGUAGE_NAMES[journalLanguage])
+      .replaceAll('{{DIR}}', DIR);
   fs.mkdirSync(path.join(journal, '.tool'), { recursive: true });
 
   const log = [];
+  const config = readConfig(journal);
+  // Смена языка переписывает правила и без --force: иначе раздел о языке в них устареет.
+  const rewrite = opt.force || (opt.journal && detectLang(journal) && opt.journal !== detectLang(journal));
+  if (config.language !== journalLanguage) {
+    fs.writeFileSync(path.join(journal, 'config.json'), `${JSON.stringify({ ...config, language: journalLanguage }, null, 2)}\n`);
+    log.push(`${DIR}/config.json: ${t(`язык журнала — ${LANGUAGE_NAMES_RU[journalLanguage]}`, `log language: ${LANGUAGE_NAMES[journalLanguage]}`)}`);
+  }
   for (const name of ['README.md', 'EDITOR.md']) {
     const dst = path.join(journal, name);
-    if (fs.existsSync(dst) && !opt.force) {
+    if (fs.existsSync(dst) && !rewrite) {
       log.push(`${DIR}/${name}: ${t('уже есть, не трогаю (--force перезапишет)', 'already exists, left as is (--force overwrites)')}`);
     } else {
       fs.writeFileSync(dst, template(name));
@@ -1607,8 +1657,9 @@ const HELP = () =>
   t(
     `Журнал решений
 
-  init [путь] [--dir имя] [--force] [--lang en|ru]
-                                      установить журнал в проект (запускается из набора)
+  init [путь] [--dir имя] [--force] [--journal en|ru]
+                                      установить журнал в проект (запускается из набора);
+                                      --journal задаёт язык, на котором пишутся записи
   show [база | A..B] [--html [файл]] [--open]
                                       дельта решений: новые записи, изменения без записи, замечания
   check [база | A..B]                 то же самое, но с кодом возврата 1 при ошибках формата
@@ -1620,15 +1671,17 @@ const HELP = () =>
   task <файл>                         одна задача: её записи и замечания к ним, в JSON (для приложения)
 
 show, log и todo с --json печатают JSON; show --commit <коммит> показывает один коммит.
---lang en|ru выбирает язык сообщений. Язык правил init выбирает при установке и потом сохраняет.
+--lang en|ru выбирает язык сообщений. Правила для агента всегда на английском; язык журнала
+хранится в config.json и меняется командой init --force --journal en|ru.
 
 База по умолчанию: точка ответвления от основной ветки; на основной ветке — HEAD,
 если есть незакоммиченные изменения, иначе предыдущий коммит. Сравнение идёт с рабочей
 копией, включая незакоммиченные и новые файлы.`,
     `Decision log
 
-  init [path] [--dir name] [--force] [--lang en|ru]
-                                      install the log into a project (run from the kit)
+  init [path] [--dir name] [--force] [--journal en|ru]
+                                      install the log into a project (run from the kit);
+                                      --journal sets the language entries are written in
   show [base | A..B] [--html [file]] [--open]
                                       decision delta: new entries, changes without an entry, issues
   check [base | A..B]                 the same, with exit code 1 on format errors
@@ -1640,7 +1693,8 @@ show, log и todo с --json печатают JSON; show --commit <коммит> 
   task <file>                         one task with its entries and issues, as JSON (for the app)
 
 show, log and todo print JSON with --json; show --commit <commit> shows a single commit.
---lang en|ru picks the message language. init picks the rules language on install and keeps it afterwards.
+--lang en|ru picks the message language. Agent rules are always in English; the log language
+is kept in config.json and changed with init --force --journal en|ru.
 
 Default base: the fork point from the main branch; on the main branch, HEAD if there are
 uncommitted changes, otherwise the previous commit. The comparison target is the working
@@ -1660,7 +1714,10 @@ function parseArgs(argv) {
     else if (arg === '--dir') opt.dir = argv[++i];
     else if (arg === '--heading') opt.heading = argv[++i];
     else if (arg === '--comment') opt.comment = argv[++i] ?? '';
-    else if (arg === '--lang') {
+    else if (arg === '--journal') {
+      opt.journal = argv[++i];
+      if (!LANGS.includes(opt.journal)) throw new Fail(t(`Язык ${opt.journal}: есть en и ru`, `Language ${opt.journal}: en and ru are available`));
+    } else if (arg === '--lang') {
       opt.lang = argv[++i];
       if (!LANGS.includes(opt.lang)) throw new Fail(t(`Язык ${opt.lang}: есть en и ru`, `Language ${opt.lang}: en and ru are available`));
     } else if (arg === '-h' || arg === '--help') opt.help = true;
@@ -1671,7 +1728,9 @@ function parseArgs(argv) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  // Swift передаёт аргументы в разложенном виде: «й» приходит как «и» и отдельная краткая.
+  // Без приведения к обычной форме заголовки с «й» и «ё» не находятся.
+  const argv = process.argv.slice(2).map((arg) => arg.normalize('NFC'));
   // Язык нужен ещё до разбора параметров: на нём пишутся ошибки.
   const asked = argv[argv.indexOf('--lang') + 1];
   const guessed = VENDORED ? detectLang(path.dirname(SELF_DIR)) : detectLang(path.join(process.cwd(), DIR));

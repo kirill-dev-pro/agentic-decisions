@@ -15,6 +15,8 @@ struct Listing: Decodable, Sendable {
     let items: [ReviewItem]
     /// Копия утилиты в проекте старее той, что в приложении: агенты там не знают об отметках.
     let rulesOutdated: Bool?
+    /// На каком языке в проекте пишутся записи: "en" или "ru". У проекта без журнала nil.
+    let journalLanguage: String?
 }
 
 struct TaskItem: Decodable, Identifiable, Hashable, Sendable {

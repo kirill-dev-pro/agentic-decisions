@@ -442,6 +442,16 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Меняет язык, на котором агенты пишут журнал проекта. Правила переписываются, записи остаются как есть.
+    func setJournalLanguage(_ project: String, _ language: Lang) {
+        guard !installing.contains(project) else { return }
+        installing.insert(project)
+        Task.detached(priority: .userInitiated) {
+            let result = Result { try Tool.kit(["init", project, "--journal", language.rawValue], cwd: project) }
+            await self.finishInstall(project, result)
+        }
+    }
+
     // MARK: отметки
 
     /// Ставит отметку под записью открытой задачи. Утилита сама коммитит её, если файл задачи чистый.

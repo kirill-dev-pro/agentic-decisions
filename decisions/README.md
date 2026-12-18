@@ -1,123 +1,144 @@
-# Журнал решений
+# Decision log
 
-В этой директории записано, какие решения принимались в проекте и на чём они основаны. Читают журнал люди, которые не смотрят код: владелец проекта на ревью и те, кому нужно быстро войти в контекст. По журналу они должны понять, что было выбрано и чем этот выбор подкреплён, не открывая дифф.
+This directory records the decisions made in the project and what they are based on. It is read by people who don't read the code: the project owner during review, and anyone who needs to get into the context quickly. From the log they should understand what was chosen and what backs that choice, without opening the diff.
 
-Журнал накопительный. Новая задача добавляет записи. Записи прошлых задач не правятся и не удаляются, а файл текущей задачи можно править, пока задача не слита. Исключение одно: под любой записью человек может поставить отметку, о них ниже.
+The log only grows. A new task adds entries. Entries from past tasks are never edited or deleted, while the current task's file can be edited until the task is merged. There is one exception: a person can put a mark under any entry, see below.
 
-## Что считается решением
+## Language of the log
 
-Решение — это выбор, который проходит обе проверки:
+This log is kept in Russian. Write the task statement, entry headings and field values in Russian, whatever language these rules are in. The language is set in `decisions/config.json`.
 
-1. Была альтернатива, и её можно назвать. Если написать «вместо чего» не получается, это не решение.
-2. Читатель не угадал бы выбор из постановки задачи. Если человек попросил «добавь экспорт в CSV», появление кнопки экспорта записывать незачем. Записывается только то, что могло пойти иначе.
+Field names, basis types and marks are written in Russian too. The rules below use the English names; in the log, use these:
 
-В большинстве задач решений нет, и это нормально: исправление бага, правка вёрстки, очевидная реализация очевидной просьбы. Тогда ничего не пиши и файл не создавай. Запись «чтобы было» хуже пустоты: она приучает читателя пролистывать журнал.
+| In these rules | In the log |
+|---|---|
+| `Task:` | `Постановка:` |
+| `instead:` | `вместо:` |
+| `basis:` | `основание:` |
+| `supersedes:` | `заменяет:` |
+| `mark:` | `отметка:` |
+| `agent's decision` | `агент решил сам` |
+| `tested by agent` | `проверено агентом` |
+| `external constraint` | `внешнее ограничение` |
+| `team's decision` | `решено командой` |
+| `developer's decision` | `решено разработчиком` |
+| `agree` | `согласен` |
+| `redo` | `переделать` |
 
-Пиши о том, что меняет поведение продукта или ограничивает будущую работу: что увидит пользователь, где лежат данные, от чего проект теперь зависит, что стало невозможным. Не пиши о том, как устроен код: названия, разбиение на файлы, выбор цикла или хука.
+Older entries may use earlier type names (`по умолчанию`, `пробовал`, `ограничение`, `сказал человек`). Don't fix them; write new entries with the names above.
 
-## Когда писать
+## What counts as a decision
 
-В момент выбора, до того как двигаться дальше, и в том же коммите, что и код, который этот выбор воплощает. Не откладывай на конец задачи: к концу настоящая причина забывается, и на её месте появляется правдоподобное объяснение.
+A decision is a choice that passes both checks:
 
-## Куда писать
+1. There was an alternative, and you can name it. If you can't fill in "instead", it is not a decision.
+2. The reader would not have guessed the choice from the task. If the person asked to "add CSV export", there is no need to record that an export button appeared. Record only what could have gone differently.
 
-Один файл на задачу: `decisions/ГГГГ-ММ-ДД-короткое-имя.md`. Создай его при первом решении и дописывай по ходу работы.
+Most tasks have no decisions, and that is fine: a bug fix, a layout tweak, the obvious implementation of an obvious request. Then write nothing and create no file. An entry written "just in case" is worse than nothing: it teaches the reader to skim the log.
+
+Write about what changes the product's behaviour or constrains future work: what the user will see, where the data lives, what the project now depends on, what has become impossible. Don't write about how the code is organised: names, file layout, the choice of a loop or a hook.
+
+## When to write
+
+At the moment of choice, before you move on, and in the same commit as the code that implements the choice. Don't leave it until the end of the task: by then the real reason is forgotten, and a plausible explanation takes its place.
+
+## Where to write
+
+One file per task: `decisions/YYYY-MM-DD-short-name.md`. Create it with the first decision and add to it as you go.
 
 ```md
-# Напоминания по почте
+# Email reminders
 
-Постановка: «хочу, чтобы заметка могла напомнить о себе письмом в заданное время»
+Task: "I want a note to be able to remind me by email at a set time"
 
-## Напоминание уходит один раз, а не повторяется до прочтения
-вместо: повторять каждый час, пока заметку не откроют
-основание: решено разработчиком — «одного письма достаточно, не надо спамить»
+## The reminder is sent once, not repeated until read
+instead: repeat every hour until the note is opened
+basis: developer's decision — "one email is enough, don't spam"
 ```
 
-Первая строка — название задачи. «Постановка» — что просил человек, по возможности его словами. Дальше идут записи.
+The first line is the task's name. "Task" is what the person asked for, in their words where possible. The entries follow.
 
-## Формат записи
+## Entry format
 
-- Заголовок `##` — сам выбор одной фразой в форме «X, а не Y». Он должен быть понятен человеку, который не знает кода.
-- `вместо:` — альтернатива, от которой отказались.
-- `основание:` — один из пяти типов и то, что его подтверждает.
-- `заменяет:` — необязательное поле. Если запись отменяет более раннюю, укажи заголовок той записи. Саму старую запись не трогай.
+- The `##` heading is the choice itself, in one sentence of the form "X, not Y". It must make sense to someone who doesn't know the code.
+- `instead:` — the alternative that was rejected.
+- `basis:` — one of five types, and what backs it.
+- `supersedes:` — optional. If the entry overrides an earlier one, give that entry's heading. Leave the old entry itself untouched.
 
-Запись занимает заголовок и две-три строки. На задачу приходится не больше трёх записей. Если набирается больше, оставь те, которые дороже всего отменить.
+An entry is a heading and two or three lines. A task has no more than three entries. If you have more, keep the ones that are most expensive to undo.
 
-## Основание
+## Basis
 
-Поле «основание» не доказывает, что выбор хорош. Оно показывает, на что выбор опирается. Типов пять:
+The "basis" field doesn't prove that the choice is good. It shows what the choice rests on. There are five types:
 
-| Тип | Когда | Что написать после тире |
+| Type | When | What to write after the dash |
 |---|---|---|
-| `решено разработчиком` | выбор сделал человек, с которым ты работаешь в этой сессии: в постановке, в поправке или в ответе на твой вопрос | его слова в кавычках |
-| `решено командой` | выбор сделал кто-то другой, и у тебя есть источник: звонок, чат, документ | кто, когда и где это сказал, ссылка, если есть, и слова в кавычках |
-| `проверено агентом` | ты запустил альтернативу, и она не сработала | что именно произошло |
-| `внешнее ограничение` | альтернатива невозможна: мешает существующий код, документация или внешний сервис | файл, ссылка или название ограничения |
-| `агент решил сам` | ты выбрал, не сравнивая и не спрашивая: первое рабочее, привычное, уже есть в проекте | как было на самом деле, например «Redis не сравнивал» |
+| `developer's decision` | the choice was made by the person you are working with in this session: in the task, in a correction or in an answer to your question | their words in quotes |
+| `team's decision` | the choice was made by someone else, and you have a source: a call, a chat, a document | who said it, when and where, a link if there is one, and their words in quotes |
+| `tested by agent` | you ran the alternative and it didn't work | what exactly happened |
+| `external constraint` | the alternative is impossible: existing code, documentation or an external service rules it out | the file, link or name of the constraint |
+| `agent's decision` | you chose without comparing and without asking: the first thing that worked, the familiar thing, what the project already had | how it actually was, for example "didn't compare with Redis" |
 
-«Агент решил сам» — полноценный и честный ответ. Эти записи человек читает первыми, потому что в них выбор сделан без него и без проверки. Не превращай такую запись в другой тип, додумывая обоснование. Если альтернативу ты не запускал, это не «проверено агентом». Если альтернатива возможна, но ты её не рассматривал или не смог проверить, это не «внешнее ограничение». Если человек этого не говорил, это не «решено разработчиком».
+"Agent's decision" is a complete and honest answer. These are the entries a person reads first, because the choice was made without them and without a check. Don't turn such an entry into another type by inventing a justification. If you didn't run the alternative, it is not "tested by agent". If the alternative is possible but you didn't consider it or couldn't check it, it is not an "external constraint". If the person didn't say it, it is not a "developer's decision".
 
-«Решено командой» ставь, только когда известно, кто и когда это сказал. Если разработчик пересказал чужое решение без источника, это «решено разработчиком» с его словами.
+Use "team's decision" only when you know who said it and when. If the developer retold someone else's decision without a source, it is a "developer's decision" with the developer's words.
 
-Если выбор дорогой, а основание получается «агент решил сам», подумай, не спросить ли человека. Его ответ станет основанием «решено разработчиком».
+If the choice is expensive and the basis comes out as "agent's decision", consider asking the person. Their answer becomes a "developer's decision" basis.
 
-В старых записях встречаются прежние названия типов: `сказал человек`, `пробовал`, `ограничение`, `по умолчанию`. Их не исправляй, новые записи пиши новыми названиями.
+## Examples
 
-## Примеры
-
-Записывать:
+Write:
 
 ```md
-## Черновики хранятся только на устройстве, а не на сервере
-вместо: автосохранение на сервер
-основание: решено разработчиком — «не хочу, чтобы недописанное попадало в общий доступ»
+## Drafts are stored only on the device, not on the server
+instead: autosave to the server
+basis: developer's decision — "I don't want unfinished stuff to end up shared"
 
-## Оплата только картой, а не картой и по счёту
-вместо: добавить оплату по счёту для юрлиц
-основание: решено командой — Мария на созвоне 12.03.2026, docs/meetings/2026-03-12.md: «счета пока выставляем вручную, в продукт не тянем»
+## Card payments only, not card and invoice
+instead: add invoice payment for companies
+basis: team's decision — Maria on the call on 2026-03-12, docs/meetings/2026-03-12.md: "we issue invoices by hand for now, not in the product"
 
-## Очередь задач на SQLite, а не на Redis
-вместо: Redis
-основание: агент решил сам — SQLite уже был в проекте, Redis не сравнивал
+## Job queue on SQLite, not on Redis
+instead: Redis
+basis: agent's decision — SQLite was already in the project, didn't compare with Redis
 
-## Время напоминания хранится в UTC, а не в часовом поясе пользователя
-вместо: локальное время пользователя
-основание: проверено агентом — с локальным временем напоминание после перевода часов пришло на час позже
+## Reminder time is stored in UTC, not in the user's time zone
+instead: the user's local time
+basis: tested by agent — with local time, the reminder came an hour late after the clocks changed
 
-## Экспорт отдаёт не больше 10 000 строк, а не всю таблицу
-вместо: экспорт без ограничения
-основание: внешнее ограничение — лимит ответа платформы 6 МБ, см. docs/limits.md
+## Export returns at most 10,000 rows, not the whole table
+instead: export without a limit
+basis: external constraint — the platform's 6 MB response limit, see docs/limits.md
 ```
 
-Не записывать:
+Don't write:
 
-- «Компонент вынесен в отдельный файл». Это устройство кода, читателю его не видно.
-- «Добавлена кнопка экспорта». Прямо следует из постановки.
-- «Запрос сделан через fetch». Другой вариант никто бы всерьёз не выбрал.
-- «Исправлена ошибка с пустым списком». Это починка, а не выбор.
-- «Добавлены тесты на новую функцию». Альтернативы «без тестов» здесь никто не ждал.
+- "The component was moved to a separate file." That is how the code is organised; the reader can't see it.
+- "An export button was added." It follows directly from the task.
+- "The request is made with fetch." Nobody would seriously choose otherwise.
+- "Fixed the empty list bug." That is a fix, not a choice.
+- "Tests were added for the new function." Nobody expected "no tests" here.
 
-## Отметки человека
+## Marks from a person
 
-Человек читает журнал и может ответить на запись отметкой: `согласен` или `переделать` с комментарием. Отметка — строка под записью:
+A person reads the log and can respond to an entry with a mark: `agree`, or `redo` with a comment. A mark is a line under the entry:
 
 ```md
-отметка: переделать — Кирилл, 2026-12-18: «храни напоминания на диске»
+mark: redo — Kirill, 2026-12-18: "store reminders on disk"
 ```
 
-Отметки ставит человек, обычно из приложения, и они сразу коммитятся. Сам их не ставь и не удаляй, кроме случая «оставить как есть» ниже.
+Marks are put by a person, usually from the app, and are committed right away. Don't add or remove them yourself, except for "keep as is" below.
 
-В начале сессии запусти `node decisions/.tool/decisions.mjs todo`. Команда покажет решения, которые человек просил переделать и которые ещё ничем не заменены. Если такие есть, прежде чем браться за задачу, перескажи их человеку и спроси, что с ними делать:
+At the start of a session, run `node decisions/.tool/decisions.mjs todo`. It shows the decisions the person asked to redo that nothing has superseded yet. If there are any, before you start on the task, tell the person about them and ask what to do:
 
-- **Переделать сейчас.** Сделай и допиши в файл текущей задачи новую запись с полем `заменяет:` и основанием `решено разработчиком` с его словами в кавычках. Старую запись не трогай: отметка закроется сама, когда появится замена.
-- **Отложить.** Ничего не меняй, в следующей сессии команда покажет отметку снова.
-- **Оставить как есть.** Запусти `node decisions/.tool/decisions.mjs mark <файл>:<строка> agree`: команда допишет отметку «согласен» и закоммитит её.
+- **Redo now.** Make the change and add a new entry to the current task file with a `supersedes:` field and a `developer's decision` basis quoting their words. Leave the old entry untouched: the mark closes by itself once there is a replacement.
+- **Postpone.** Change nothing; next session the command will show the mark again.
+- **Keep as is.** Run `node decisions/.tool/decisions.mjs mark <file>:<line> agree`: it adds an "agree" mark and commits it.
 
-Решение с отметкой «согласен» человек подтвердил. Не меняй его, не спросив человека.
+A decision marked "agree" has been confirmed by the person. Don't change it without asking them.
 
-## Проверка
+## Check
 
-`node decisions/.tool/decisions.mjs check` проверяет формат новых записей.
+`node decisions/.tool/decisions.mjs check` checks the format of new entries.
 
-Ещё команда показывает изменения, за которыми часто стоит незаписанное решение: новые зависимости, изменения схемы данных, новые настройки окружения, изменения деплоя, удалённые файлы. Это список вопросов, а не ошибок. Если за изменением стоит выбор, которого нет в журнале, допиши запись. Если изменение следует из уже записанного решения или выбора в нём не было, ничего не делай. Не вставляй в записи названия зависимостей и настроек только ради того, чтобы пункт исчез из списка.
+The command also lists changes that often hide an unrecorded decision: new dependencies, data schema changes, new environment settings, deployment changes, deleted files. This is a list of questions, not errors. If a change hides a choice that isn't in the log, add an entry. If the change follows from a decision already recorded, or there was no choice in it, do nothing. Don't put dependency or setting names into entries just to make an item disappear from the list.

@@ -145,6 +145,17 @@ struct ProjectRow: View {
             Button(tr("Показать в Finder", "Show in Finder")) {
                 NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: project)
             }
+            if let current = store.listing(project)?.journalLanguage {
+                // Язык, на котором агенты пишут записи. Правила для агента всегда на английском.
+                Menu(tr("Язык журнала", "Log Language")) {
+                    ForEach([Lang.en, Lang.ru], id: \.self) { language in
+                        Toggle(
+                            language == .en ? "English" : "Русский",
+                            isOn: Binding(get: { current == language.rawValue }, set: { if $0 { store.setJournalLanguage(project, language) } })
+                        )
+                    }
+                }
+            }
             Divider()
             Button(tr("Убрать из списка", "Remove from List")) { store.remove(project) }
         }
@@ -1026,8 +1037,8 @@ struct InstallView: View {
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
             Text(tr(
-                "Установка создаст папку decisions с правилами для агентов и допишет короткий блок в AGENTS.md и CLAUDE.md. Остальные файлы проекта не меняются. Правила будут на русском, как интерфейс.",
-                "Installing creates a decisions folder with rules for agents and adds a short block to AGENTS.md and CLAUDE.md. No other project files change. The rules will be in English, like the interface."
+                "Установка создаст папку decisions с правилами для агентов и допишет короткий блок в AGENTS.md и CLAUDE.md. Остальные файлы проекта не меняются. Решения агенты будут записывать на русском, как интерфейс; язык журнала можно поменять правым щелчком по проекту.",
+                "Installing creates a decisions folder with rules for agents and adds a short block to AGENTS.md and CLAUDE.md. No other project files change. Agents will write decisions in English, like the interface; you can change the log language with a right click on the project."
             ))
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)

@@ -2,7 +2,7 @@
 
 Журнал решений для работы с агентами: что было выбрано и на чём выбор основан. Название временное.
 
-- `decisions-kit/` — утилита `decisions.mjs` (Node 18+, без зависимостей) и шаблоны правил, которые она ставит в проект. Шаблоны есть на английском и русском (`templates/en`, `templates/ru`), английский основной: правку правил вноси в оба языка.
+- `decisions-kit/` — утилита `decisions.mjs` (Node 18+, без зависимостей) и шаблоны правил, которые она ставит в проект. Правила для агента только на английском: они одни на всех. Язык, на котором агент пишет записи, задаётся в проекте (`decisions/config.json`), а названия полей и типов на этом языке утилита подставляет в раздел «Language of the log».
 - `decisions-app/` — приложение для Mac на SwiftUI. Сборка: `decisions-app/build.sh`, результат в `decisions-app/dist/Decisions.app`. Утилита и шаблоны копируются внутрь приложения при сборке. Строки интерфейса пишутся парами: `tr("по-русски", "in English")`.
 - `decisions/` — журнал самого проекта. `decisions/.tool/decisions.mjs` здесь не копия, а ссылка на `decisions-kit/decisions.mjs`.
 - `demo/` — учебный проект со своей историей git, в репозиторий не входит.
@@ -10,11 +10,11 @@
 После правки `decisions-kit/templates/` обнови правила самого проекта: `node decisions-kit/decisions.mjs init . --force`. Если поменялись правила или команды, на которые они ссылаются, увеличь `VERSION` в `decisions.mjs`: по нему приложение предлагает обновить правила в подключённых проектах.
 
 <!-- decisions:begin -->
-## Журнал решений
+## Decision log
 
-В `decisions/` ведётся журнал решений проекта: что было выбрано и на чём выбор основан. Правила лежат в `decisions/README.md`, прочитай их перед первой правкой кода в сессии.
+`decisions/` holds the project's decision log: what was chosen and what the choice is based on. The rules are in `decisions/README.md`; read them before your first code change in a session.
 
-В начале сессии запусти `node decisions/.tool/decisions.mjs todo`. Если человек просил переделать какие-то решения, прежде чем браться за задачу, перескажи их ему и спроси, что с ними делать.
+At the start of a session, run `node decisions/.tool/decisions.mjs todo`. If the person asked to redo any decisions, tell them about these before you start on the task and ask what to do.
 
-Коротко: когда выбираешь между вариантами и человек не угадал бы твой выбор из постановки задачи, сразу допиши запись в файл задачи в `decisions/`. Делай это в момент выбора и в том же коммите, что и код. Если выбирать было не из чего, ничего не пиши.
+In short: when you choose between options and the person would not have guessed your choice from the task, add an entry in Russian to the task file in `decisions/` right away. Do it at the moment of choice and in the same commit as the code. If there was nothing to choose from, write nothing.
 <!-- decisions:end -->

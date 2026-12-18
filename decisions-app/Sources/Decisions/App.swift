@@ -64,8 +64,8 @@ struct SettingsView: View {
                 Text("Русский").tag(Lang.ru.rawValue)
             }
             Text(tr(
-                "Меню приложения сменят язык после перезапуска. Правила для агентов в уже подключённых проектах остаются на своём языке.",
-                "The app menus switch language after a restart. Agent rules in projects you've already set up keep their language."
+                "Меню приложения сменят язык после перезапуска. Язык, на котором агенты пишут журнал, у каждого проекта свой: его меняют правым щелчком по проекту в списке.",
+                "The app menus switch language after a restart. The language agents write the log in is set per project: right-click the project in the list to change it."
             ))
             .font(.caption)
             .foregroundStyle(.secondary)

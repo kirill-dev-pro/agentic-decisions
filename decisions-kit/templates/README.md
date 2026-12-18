@@ -4,6 +4,8 @@ This directory records the decisions made in the project and what they are based
 
 The log only grows. A new task adds entries. Entries from past tasks are never edited or deleted, while the current task's file can be edited until the task is merged. There is one exception: a person can put a mark under any entry, see below.
 
+{{LANGUAGE_SECTION}}
+
 ## What counts as a decision
 
 A decision is a choice that passes both checks:
