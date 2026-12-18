@@ -13,6 +13,8 @@ struct Listing: Decodable, Sendable {
     let tasks: [TaskItem]
     /// Работа, которой ещё нет в основной ветке: другие ветки и папки с ними.
     let items: [ReviewItem]
+    /// Копия утилиты в проекте старее той, что в приложении: агенты там не знают об отметках.
+    let rulesOutdated: Bool?
 }
 
 struct TaskItem: Decodable, Identifiable, Hashable, Sendable {
@@ -26,6 +28,8 @@ struct TaskItem: Decodable, Identifiable, Hashable, Sendable {
     /// Меняется вместе с записями: по ней видно, что в задаче появилось новое.
     let signature: String
     let uncommitted: Bool
+    /// Сколько решений человек просил переделать, а агент ещё не заменил.
+    let redo: Int?
 }
 
 struct ReviewItem: Decodable, Identifiable, Hashable, Sendable {
@@ -88,7 +92,30 @@ struct Record: Decodable, Identifiable, Sendable {
     let supersededBy: String?
     let extra: String
     let changed: Bool
+    /// Отметки человека под записью, по порядку. Действует последняя.
+    let marks: [Mark]?
+    /// Последняя отметка: "agree", "redo" или nil.
+    let review: String?
+    /// Просьба переделать ещё не выполнена: у записи нет замены.
+    let redoOpen: Bool?
     var id: String { "\(file)\n\(heading)" }
+}
+
+struct Mark: Decodable, Sendable {
+    /// "agree", "redo" или "unknown", если строку не удалось разобрать.
+    let type: String
+    let who: String
+    let date: String?
+    let comment: String
+    let raw: String
+}
+
+/// Ответ команды mark.
+struct MarkResult: Decodable, Sendable {
+    let written: Bool
+    let committed: Bool
+    let commit: String?
+    let note: String?
 }
 
 struct Trigger: Decodable, Identifiable, Sendable {

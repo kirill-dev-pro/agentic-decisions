@@ -12,6 +12,8 @@ cp .build/release/Decisions "$APP/Contents/MacOS/Decisions"
 cp Info.plist "$APP/Contents/Info.plist"
 cp ../decisions-kit/decisions.mjs "$APP/Contents/Resources/kit/"
 cp -R ../decisions-kit/templates "$APP/Contents/Resources/kit/"
+# Название приложения и системные меню на языке системы: английский и русский.
+cp -R Localization/*.lproj "$APP/Contents/Resources/"
 xcrun actool Assets.xcassets --compile "$APP/Contents/Resources" --platform macosx \
   --minimum-deployment-target 13.0 --accent-color AccentColor \
   --output-partial-info-plist "$(mktemp)" > /dev/null

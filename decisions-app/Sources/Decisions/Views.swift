@@ -11,6 +11,9 @@ struct ContentView: View {
         store.selection.flatMap { store.listing($0.project)?.branch }
     }
 
+    /// Смена языка перерисовывает окно целиком: строки берутся из tr(), а не из окружения.
+    @AppStorage(Lang.key) private var language = Lang.systemChoice
+
     var body: some View {
         NavigationSplitView {
             Sidebar()
@@ -18,16 +21,17 @@ struct ContentView: View {
         } detail: {
             DetailView()
         }
-        .navigationTitle(store.selection.map { store.displayName($0.project) } ?? "Решения")
-        .navigationSubtitle(branch.map { "ветка \($0)" } ?? "")
+        .id(language)
+        .navigationTitle(store.selection.map { store.displayName($0.project) } ?? tr("Решения", "Decisions"))
+        .navigationSubtitle(branch.map { tr("ветка \($0)", "branch \($0)") } ?? "")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     store.refresh()
                 } label: {
-                    Label("Обновить", systemImage: "arrow.clockwise")
+                    Label(tr("Обновить", "Refresh"), systemImage: "arrow.clockwise")
                 }
-                .help("Обновить (⌘R)")
+                .help(tr("Обновить (⌘R)", "Refresh (⌘R)"))
                 .disabled(store.projects.isEmpty)
             }
         }
@@ -35,6 +39,14 @@ struct ContentView: View {
             store.refresh()
         }
         .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: openDropped)
+        .alert(
+            tr("Отметка", "Mark"),
+            isPresented: Binding(get: { store.markNote != nil }, set: { if !$0 { store.markNote = nil } })
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(store.markNote ?? "")
+        }
     }
 
     private func openDropped(_ providers: [NSItemProvider]) -> Bool {
@@ -56,7 +68,7 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: Binding(get: { store.selection }, set: { store.select($0) })) {
-            Section("Проекты") {
+            Section(tr("Проекты", "Projects")) {
                 ForEach(store.projects, id: \.self) { project in
                     DisclosureGroup(
                         isExpanded: Binding(
@@ -76,7 +88,7 @@ struct Sidebar: View {
             Button {
                 store.chooseFolder()
             } label: {
-                Label("Добавить проект", systemImage: "plus.circle")
+                Label(tr("Добавить проект", "Add Project"), systemImage: "plus.circle")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -84,7 +96,7 @@ struct Sidebar: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .help("Добавить проект (⌘O)")
+            .help(tr("Добавить проект (⌘O)", "Add Project (⌘O)"))
         }
     }
 }
@@ -121,7 +133,7 @@ struct ProjectRow: View {
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .help("Новых решений: \(fresh)")
+                    .help(tr("Новых решений: \(fresh)", "New decisions: \(fresh)"))
             }
         }
         .padding(.vertical, 2)
@@ -130,11 +142,11 @@ struct ProjectRow: View {
         .onTapGesture { store.setExpanded(project, !isExpanded) }
         .help(project)
         .contextMenu {
-            Button("Показать в Finder") {
+            Button(tr("Показать в Finder", "Show in Finder")) {
                 NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: project)
             }
             Divider()
-            Button("Убрать из списка") { store.remove(project) }
+            Button(tr("Убрать из списка", "Remove from List")) { store.remove(project) }
         }
     }
 }
@@ -149,12 +161,12 @@ struct ProjectItems: View {
             if listing.initialized {
                 items(listing)
             } else {
-                stub(AppStore.installID, symbol: "book.closed", title: "Журнала ещё нет")
+                stub(AppStore.installID, symbol: "book.closed", title: tr("Журнала ещё нет", "No log yet"))
             }
         case .failed:
-            stub(AppStore.errorID, symbol: "exclamationmark.triangle", title: "Не удалось прочитать")
+            stub(AppStore.errorID, symbol: "exclamationmark.triangle", title: tr("Не удалось прочитать", "Couldn't read"))
         case .loading, nil:
-            Text("Читаю…")
+            Text(tr("Читаю…", "Reading…"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
@@ -165,27 +177,28 @@ struct ProjectItems: View {
         let shown = store.fullList.contains(project) ? listing.tasks : Array(listing.tasks.prefix(AppStore.tasksPreview))
 
         if listing.tasks.isEmpty {
-            stub(AppStore.emptyID, symbol: "book.closed", title: "Решений пока нет")
+            stub(AppStore.emptyID, symbol: "book.closed", title: tr("Решений пока нет", "No decisions yet"))
         }
         ForEach(shown) { task in
             let isNew = store.isNew(task, in: project)
             ItemRow(
                 symbol: nil,
                 title: task.title,
-                subtitle: [Dates.row(task.date), Words.decisions(task.records)].compactMap { $0 }.joined(separator: " · "),
+                subtitle: [Dates.row(task.date), Words.decisions(task.records), Words.redo(task.redo ?? 0)]
+                    .compactMap { $0 }.joined(separator: " · "),
                 strong: isNew,
                 muted: false,
                 selected: isSelected(task.id),
                 hint: [
                     Dates.full(task.date),
-                    task.uncommitted ? "Ещё не закоммичено" : nil,
+                    task.uncommitted ? tr("Ещё не закоммичено", "Not committed yet") : nil,
                     task.preview.isEmpty ? nil : task.preview,
                 ].compactMap { $0 }.joined(separator: "\n")
             )
             .tag(Selection(project: project, item: task.id))
         }
         if shown.count < listing.tasks.count {
-            Button("Показать ещё \(listing.tasks.count - shown.count)") { store.showAllTasks(project) }
+            Button(tr("Показать ещё \(listing.tasks.count - shown.count)", "Show \(listing.tasks.count - shown.count) more")) { store.showAllTasks(project) }
                 .buttonStyle(.plain)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -207,7 +220,7 @@ struct ProjectItems: View {
                     symbol: "arrow.triangle.branch",
                     title: item.title,
                     // Про ветку человеку важно, давно ли её трогали и есть ли в ней что читать.
-                    subtitle: [Dates.ago(item.date), (item.records ?? 0) > 0 ? Words.decisions(item.records ?? 0) : "решений нет"]
+                    subtitle: [Dates.ago(item.date), (item.records ?? 0) > 0 ? Words.decisions(item.records ?? 0) : tr("решений нет", "no decisions")]
                         .compactMap { $0 }.joined(separator: " · "),
                     strong: false,
                     // Ветка, которую давно не трогали, не должна выглядеть как живая работа.
@@ -219,7 +232,7 @@ struct ProjectItems: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Text("Ветки")
+                Text(tr("Ветки", "Branches"))
                     .font(.system(size: 13))
                 Spacer(minLength: 4)
                 Text("\(items.count)")
@@ -231,7 +244,7 @@ struct ProjectItems: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { store.setBranchesOpen(project, !isOpen) }
-            .help("Работа, которой ещё нет в основной ветке")
+            .help(tr("Работа, которой ещё нет в основной ветке", "Work that isn't in the main branch yet"))
         }
     }
 
@@ -315,18 +328,21 @@ struct DetailView: View {
 
     @ViewBuilder private var page: some View {
         if let error = store.openError {
-            MessageView(symbol: "exclamationmark.triangle", title: "Не получилось открыть проект", text: error)
+            MessageView(symbol: "exclamationmark.triangle", title: tr("Не получилось открыть проект", "Couldn't open the project"), text: error)
         } else if let selection = store.selection {
             switch store.states[selection.project] {
             case .failed(let message):
-                MessageView(symbol: "exclamationmark.triangle", title: "Не получилось прочитать проект", text: message)
+                MessageView(symbol: "exclamationmark.triangle", title: tr("Не получилось прочитать проект", "Couldn't read the project"), text: message)
             case .loaded(let listing) where !listing.initialized:
                 InstallView(project: selection.project, listing: listing)
             case .loaded where selection.item == AppStore.emptyID:
                 MessageView(
                     symbol: "book.closed",
-                    title: "Решений пока нет",
-                    text: "Журнал установлен, но записей в нём ещё нет. Задача появится здесь, когда агент примет решение, которое стоит записать."
+                    title: tr("Решений пока нет", "No decisions yet"),
+                    text: tr(
+                        "Журнал установлен, но записей в нём ещё нет. Задача появится здесь, когда агент примет решение, которое стоит записать.",
+                        "The log is installed but has no entries yet. A task will show up here once an agent makes a decision worth recording."
+                    )
                 )
             default:
                 report
@@ -345,10 +361,10 @@ struct DetailView: View {
         case .loading:
             ProgressView()
         case .failed(let message):
-            MessageView(symbol: "exclamationmark.triangle", title: "Не получилось построить отчёт", text: message)
+            MessageView(symbol: "exclamationmark.triangle", title: tr("Не получилось построить отчёт", "Couldn't build the report"), text: message)
         case .report(let report):
-            if let task = store.selectedTask {
-                TaskPage(caption: caption(for: task), report: report)
+            if let task = store.selectedTask, let project = store.selection?.project {
+                TaskPage(project: project, caption: caption(for: task), report: report)
             } else {
                 ReportView(
                     title: store.selectedItem?.title ?? report.project,
@@ -360,34 +376,56 @@ struct DetailView: View {
     }
 
     private func caption(for task: TaskItem) -> String {
-        [Dates.full(task.date), task.uncommitted ? "ещё не закоммичено" : nil].compactMap { $0 }.joined(separator: " · ")
+        [Dates.full(task.date), task.uncommitted ? tr("ещё не закоммичено", "not committed yet") : nil].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
 /// Страница задачи: постановка, все её решения и то, что замечено в изменениях рядом с ней.
 struct TaskPage: View {
+    @EnvironmentObject private var store: AppStore
+    let project: String
     let caption: String
     let report: Report
 
     var body: some View {
         Page {
+            if store.listing(project)?.rulesOutdated == true {
+                RulesBanner(project: project)
+            }
             if let task = report.tasks.first {
+                let groups = Review.groups(task.records)
                 PageHeader(caption: caption, title: task.title, summary: nil)
                 if !task.statement.isEmpty {
                     Statement(text: task.statement)
                         .padding(.top, 20)
                 }
-                // Четыре типа основания для читателя делятся на две неравные кучки:
-                // где выбор сделан без него и без проверки, и где смотреть не на что.
+                // Записи делятся по тому, кто должен что-то сделать: человек, агент или никто.
                 RecordGroup(
-                    title: "Стоит посмотреть",
-                    note: "Агент выбрал сам: варианты не сравнивал и человека не спрашивал.",
-                    records: task.records.filter { Basis.needsLook($0.basisType) }
+                    title: tr("Стоит посмотреть", "Worth a look"),
+                    note: tr(
+                        "Агент выбрал сам: варианты не сравнивал и человека не спрашивал.",
+                        "The agent chose on its own, without comparing options or asking anyone."
+                    ),
+                    records: groups.look,
+                    markable: true
                 )
                 RecordGroup(
-                    title: "Для сведения",
-                    note: "Решено разработчиком или командой, проверено агентом или упирается во внешнее ограничение.",
-                    records: task.records.filter { !Basis.needsLook($0.basisType) }
+                    title: tr("Ждёт агента", "Waiting for the agent"),
+                    note: tr(
+                        "Отмечено «переделать». В начале следующей сессии агент спросит, что с этим делать.",
+                        "Marked for redo. At the start of its next session the agent will ask what to do about it."
+                    ),
+                    records: groups.waiting,
+                    markable: true
+                )
+                RecordGroup(
+                    title: tr("Для сведения", "For the record"),
+                    note: tr(
+                        "Решено разработчиком или командой, проверено агентом, упирается во внешнее ограничение или уже согласовано.",
+                        "Decided by the developer or the team, tested by the agent, bound by an external constraint, or already agreed."
+                    ),
+                    records: groups.rest,
+                    markable: true
                 )
             }
             Diagnostics(report: report)
@@ -398,10 +436,61 @@ struct TaskPage: View {
     }
 }
 
+enum Review {
+    /// Ждёт человека: агент решил сам, и человек ещё не ответил. Ждёт агента: просили переделать.
+    static func groups(_ records: [Record]) -> (look: [Record], waiting: [Record], rest: [Record]) {
+        var look: [Record] = []
+        var waiting: [Record] = []
+        var rest: [Record] = []
+        for record in records {
+            if record.redoOpen == true {
+                waiting.append(record)
+            } else if record.review == nil, record.supersededBy == nil, Basis.needsLook(record.basisType) {
+                look.append(record)
+            } else {
+                rest.append(record)
+            }
+        }
+        return (look, waiting, rest)
+    }
+}
+
+/// Копия утилиты в проекте старая: агенты там не запускают todo и не узнают об отметках.
+struct RulesBanner: View {
+    @EnvironmentObject private var store: AppStore
+    let project: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "exclamationmark.arrow.circlepath")
+                .foregroundStyle(.orange)
+            Text(tr(
+                "Правила журнала в этом проекте устарели: агенты не увидят отметок «переделать».",
+                "The log rules in this project are out of date: agents won't see redo marks."
+            ))
+            .font(.system(size: 12))
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button(tr("Обновить правила", "Update rules")) { store.updateRules(project) }
+                .controlSize(.small)
+                .disabled(store.installing.contains(project))
+                .help(tr(
+                    "Перезапишет правила и копию утилиты в папке журнала. Записи не меняются, изменения не коммитятся.",
+                    "Overwrites the rules and the tool copy in the log folder. Entries stay as they are; nothing is committed."
+                ))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.orange.opacity(0.12)))
+        .padding(.bottom, 14)
+    }
+}
+
 struct RecordGroup: View {
     let title: String
     let note: String
     let records: [Record]
+    var markable = false
 
     var body: some View {
         if !records.isEmpty {
@@ -415,7 +504,7 @@ struct RecordGroup: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.bottom, 2)
-                ForEach(records) { RecordCard(record: $0) }
+                ForEach(records) { RecordCard(record: $0, markable: markable) }
             }
             .padding(.top, 30)
         }
@@ -434,7 +523,7 @@ struct ReportView: View {
             BasisPills(records: report.tasks.flatMap(\.records))
 
             if report.tasks.isEmpty {
-                Text("В этих изменениях решений нет.")
+                Text(tr("В этих изменениях решений нет.", "There are no decisions in these changes."))
                     .foregroundStyle(.secondary)
                     .padding(.top, 26)
             }
@@ -454,24 +543,24 @@ struct Diagnostics: View {
 
     var body: some View {
         if !report.triggers.isEmpty {
-            SectionTitle("Возможно, решено молча")
+            SectionTitle(tr("Возможно, решено молча", "Possibly decided silently"))
             ForEach(report.triggers) { trigger in
                 MarkRow(
                     symbol: trigger.mentionedIn == nil ? "questionmark.circle.fill" : "checkmark.circle.fill",
                     color: trigger.mentionedIn == nil ? .orange : .green,
-                    text: trigger.text + " — " + (trigger.mentionedIn.map { "упомянуто в «\($0)»" } ?? "записи нет"),
+                    text: trigger.text + " — " + (trigger.mentionedIn.map { tr("упомянуто в «\($0)»", "mentioned in “\($0)”") } ?? tr("записи нет", "no entry")),
                     detail: trigger.location
                 )
             }
         }
 
         if !report.issues.isEmpty || !report.notes.isEmpty {
-            SectionTitle("Замечания")
+            SectionTitle(tr("Замечания", "Issues"))
             ForEach(Array(report.issues.enumerated()), id: \.offset) { _, issue in
                 MarkRow(
                     symbol: issue.level == "error" ? "xmark.circle.fill" : "exclamationmark.triangle.fill",
                     color: issue.level == "error" ? .red : .yellow,
-                    text: (issue.heading.map { "«\($0)»" } ?? issue.file) + ": " + issue.msg,
+                    text: (issue.heading.map { tr("«\($0)»", "“\($0)”") } ?? issue.file) + ": " + issue.msg,
                     detail: nil
                 )
             }
@@ -536,7 +625,7 @@ struct TaskSection: View {
             Text(task.title)
                 .font(.system(size: 17, weight: .semibold))
             if !task.statement.isEmpty { Statement(text: task.statement) }
-            ForEach(task.records) { RecordCard(record: $0) }
+            ForEach(task.records) { RecordCard(record: $0, markable: false) }
         }
         .padding(.top, 32)
     }
@@ -565,25 +654,38 @@ enum Basis {
     /// («пробовал», «по умолчанию») утилита приводит к тем же типам.
     static func name(_ type: String) -> String {
         switch type {
-        case "developer": return "решено разработчиком"
-        case "team": return "решено командой"
-        case "human": return "решено человеком"
-        case "tried": return "проверено агентом"
-        case "constraint": return "внешнее ограничение"
-        case "default": return "агент решил сам"
-        default: return "основание не указано"
+        case "developer": return tr("решено разработчиком", "developer's decision")
+        case "team": return tr("решено командой", "team's decision")
+        case "human": return tr("решено человеком", "decided by a person")
+        case "tried": return tr("проверено агентом", "tested by agent")
+        case "constraint": return tr("внешнее ограничение", "external constraint")
+        case "default": return tr("агент решил сам", "agent's decision")
+        default: return tr("основание не указано", "no basis given")
         }
     }
 
     static func hint(_ type: String) -> String {
         switch type {
-        case "developer": return "Так сказал разработчик в разговоре с агентом. В основании его слова."
-        case "team": return "Решение пришло от команды. В основании написано, кто, когда и где это сказал."
-        case "human": return "Так сказал человек. Запись сделана по прежним правилам: разработчик это был или команда, в ней не различается."
-        case "tried": return "Агент запустил другой вариант, и тот не подошёл. В основании написано, что произошло."
-        case "constraint": return "Другой вариант невозможен: мешает существующий код, документация или внешний сервис. Когда помеха исчезнет, к решению стоит вернуться."
-        case "default": return "Агент выбрал сам: варианты не сравнивал и человека не спрашивал."
-        default: return "Агент не написал, на чём основано решение."
+        case "developer":
+            return tr("Так сказал разработчик в разговоре с агентом. В основании его слова.",
+                      "The developer said so while working with the agent. The basis quotes their words.")
+        case "team":
+            return tr("Решение пришло от команды. В основании написано, кто, когда и где это сказал.",
+                      "The decision came from the team. The basis says who said it, when and where.")
+        case "human":
+            return tr("Так сказал человек. Запись сделана по прежним правилам: разработчик это был или команда, в ней не различается.",
+                      "A person said so. The entry follows the old rules, which didn't tell the developer from the team.")
+        case "tried":
+            return tr("Агент запустил другой вариант, и тот не подошёл. В основании написано, что произошло.",
+                      "The agent ran another option and it didn't work. The basis says what happened.")
+        case "constraint":
+            return tr("Другой вариант невозможен: мешает существующий код, документация или внешний сервис. Когда помеха исчезнет, к решению стоит вернуться.",
+                      "The other option is impossible: existing code, documentation or an external service rules it out. Worth revisiting once that changes.")
+        case "default":
+            return tr("Агент выбрал сам: варианты не сравнивал и человека не спрашивал.",
+                      "The agent chose on its own, without comparing options or asking anyone.")
+        default:
+            return tr("Агент не написал, на чём основано решение.", "The agent didn't say what the decision is based on.")
         }
     }
 
@@ -606,9 +708,11 @@ enum Basis {
 
 struct RecordCard: View {
     let record: Record
+    /// Отметки можно ставить только на записи открытой задачи: страница ветки показывает чужую копию файла.
+    let markable: Bool
 
     private var color: Color { Basis.color(record.basisType) }
-    private var badge: String { Basis.name(record.basisType) + (record.changed ? " · изменена" : "") }
+    private var badge: String { Basis.name(record.basisType) + (record.changed ? tr(" · изменена", " · edited") : "") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -622,13 +726,17 @@ struct RecordCard: View {
                 .strikethrough(record.supersededBy != nil)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 5) {
-                field("вместо", record.instead.isEmpty ? "—" : record.instead)
-                field("основание", record.basisText.isEmpty ? "—" : record.basisText)
-                if !record.supersedes.isEmpty { field("заменяет", record.supersedes) }
-                if let newer = record.supersededBy { field("заменено", newer) }
-                if !record.extra.isEmpty { field("ещё", record.extra) }
+                field(tr("вместо", "instead"), record.instead.isEmpty ? "—" : record.instead)
+                field(tr("основание", "basis"), record.basisText.isEmpty ? "—" : record.basisText)
+                if !record.supersedes.isEmpty { field(tr("заменяет", "supersedes"), record.supersedes) }
+                if let newer = record.supersededBy { field(tr("заменено", "superseded by"), newer) }
+                if !record.extra.isEmpty { field(tr("ещё", "more"), record.extra) }
             }
             .padding(.top, 1)
+            if markable || !(record.marks ?? []).isEmpty {
+                ReviewBar(record: record, markable: markable && record.supersededBy == nil)
+                    .padding(.top, 4)
+            }
         }
         .textSelection(.enabled)
         .padding(.vertical, 14)
@@ -652,6 +760,117 @@ struct RecordCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// Низ карточки: последняя отметка человека и кнопки, чтобы ответить на запись.
+struct ReviewBar: View {
+    @EnvironmentObject private var store: AppStore
+    let record: Record
+    let markable: Bool
+
+    @State private var asking = false
+    @State private var comment = ""
+
+    private var last: Mark? { record.marks?.last }
+    private var busy: Bool { store.marking.contains(record.id) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            HStack(alignment: .center, spacing: 10) {
+                if let last { label(last) }
+                Spacer(minLength: 8)
+                if busy {
+                    ProgressView().controlSize(.small)
+                } else if markable {
+                    buttons
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        switch record.review {
+        case "redo":
+            Button(tr("Оставить как есть", "Keep as is")) { store.mark(record, "agree") }
+                .help(tr("Снять просьбу переделать: решение остаётся, отметка «согласен» уйдёт в журнал.",
+                         "Withdraw the redo request: the decision stays, and an “agree” mark goes into the log."))
+        case "agree":
+            redoButton
+        default:
+            Button(tr("Согласен", "Agree")) { store.mark(record, "agree") }
+                .help(tr("Отметка «согласен» уйдёт в журнал и закоммитится. Агент не будет менять это решение, не спросив.",
+                         "An “agree” mark goes into the log and is committed. Agents won't change this decision without asking."))
+            redoButton
+        }
+    }
+
+    private var redoButton: some View {
+        Button(tr("Переделать…", "Redo…")) { asking = true }
+            .popover(isPresented: $asking, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(tr("Что поменять?", "What should change?"))
+                        .font(.headline)
+                    TextField(tr("Например: храни напоминания на диске", "For example: keep reminders on disk"), text: $comment, axis: .vertical)
+                        .lineLimit(3...6)
+                        .textFieldStyle(.roundedBorder)
+                    Text(tr("Отметка уйдёт в журнал и закоммитится. В начале следующей сессии агент спросит, что с ней делать.",
+                            "The mark goes into the log and is committed. At the start of its next session the agent will ask what to do about it."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Spacer()
+                        Button(tr("Отмена", "Cancel")) { asking = false }
+                            .keyboardShortcut(.cancelAction)
+                        Button(tr("Отметить", "Mark")) {
+                            store.mark(record, "redo", comment: comment.trimmingCharacters(in: .whitespacesAndNewlines))
+                            asking = false
+                            comment = ""
+                        }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+                .padding(14)
+                .frame(width: 340)
+            }
+    }
+
+    private func label(_ mark: Mark) -> some View {
+        let byline = [mark.who.isEmpty ? nil : mark.who, Dates.day(mark.date)].compactMap { $0 }.joined(separator: ", ")
+        let text: String
+        let symbol: String
+        let tint: Color
+        switch mark.type {
+        case "agree":
+            text = tr("Согласовано", "Agreed")
+            symbol = "checkmark.circle.fill"
+            tint = .green
+        case "redo":
+            let quote = mark.comment.isEmpty ? "" : tr(": «\(mark.comment)»", ": “\(mark.comment)”")
+            text = tr("Переделать", "Redo") + quote
+            symbol = "arrow.uturn.backward.circle.fill"
+            tint = record.redoOpen == true ? .orange : .secondary
+        default:
+            text = mark.raw
+            symbol = "questionmark.circle"
+            tint = .secondary
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !byline.isEmpty {
+                    Text(byline)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .font(.system(size: 12.5))
     }
 }
 
@@ -754,7 +973,7 @@ struct CodeFiles: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 6)
         } label: {
-            Text("\(stats.filesLabel ?? "Изменённые файлы"): \(stats.files.count)")
+            Text("\(stats.filesLabel ?? tr("Изменённые файлы", "Changed files")): \(stats.files.count)")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
         }
@@ -772,17 +991,20 @@ struct WelcomeView: View {
             Image(systemName: "arrow.triangle.branch")
                 .font(.system(size: 40))
                 .foregroundStyle(Color.accentColor)
-            Text("Решения")
+            Text(tr("Решения", "Decisions"))
                 .font(.largeTitle.bold())
-            Text("Добавь папку проекта, чтобы увидеть, какие решения в нём принимались и на чём они основаны.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
-            Button("Добавить проект…") { store.chooseFolder() }
+            Text(tr(
+                "Добавь папку проекта, чтобы увидеть, какие решения в нём принимались и на чём они основаны.",
+                "Add a project folder to see which decisions were made in it and what they are based on."
+            ))
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 420)
+            Button(tr("Добавить проект…", "Add Project…")) { store.chooseFolder() }
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .padding(.top, 6)
-            Text("Папку можно перетащить прямо в окно.")
+            Text(tr("Папку можно перетащить прямо в окно.", "You can also drag a folder into the window."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -800,14 +1022,17 @@ struct InstallView: View {
             Image(systemName: "book.closed")
                 .font(.system(size: 40))
                 .foregroundStyle(Color.accentColor)
-            Text("В проекте «\(listing.project)» пока нет журнала решений")
+            Text(tr("В проекте «\(listing.project)» пока нет журнала решений", "“\(listing.project)” has no decision log yet"))
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
-            Text("Установка создаст папку decisions с правилами для агентов и допишет короткий блок в AGENTS.md и CLAUDE.md. Остальные файлы проекта не меняются.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 460)
-            Button("Установить журнал решений") { store.installJournal(project) }
+            Text(tr(
+                "Установка создаст папку decisions с правилами для агентов и допишет короткий блок в AGENTS.md и CLAUDE.md. Остальные файлы проекта не меняются. Правила будут на русском, как интерфейс.",
+                "Installing creates a decisions folder with rules for agents and adds a short block to AGENTS.md and CLAUDE.md. No other project files change. The rules will be in English, like the interface."
+            ))
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 460)
+            Button(tr("Установить журнал решений", "Install the decision log")) { store.installJournal(project) }
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .disabled(store.installing.contains(project))
@@ -842,7 +1067,14 @@ struct MessageView: View {
 
 enum Words {
     static func decisions(_ count: Int) -> String {
-        "\(count) \(plural(count, "решение", "решения", "решений"))"
+        Lang.current == .ru
+            ? "\(count) \(plural(count, "решение", "решения", "решений"))"
+            : "\(count) \(count == 1 ? "decision" : "decisions")"
+    }
+
+    /// Для строки задачи: сколько решений ждут переделки. Пусто, если ничего не ждёт.
+    static func redo(_ count: Int) -> String? {
+        count > 0 ? tr("переделать: \(count)", "to redo: \(count)") : nil
     }
 
     static func plural(_ count: Int, _ one: String, _ few: String, _ many: String) -> String {
@@ -856,29 +1088,23 @@ enum Words {
 
 enum Dates {
     private static let parser = ISO8601DateFormatter()
-    private static let locale = Locale(identifier: "ru_RU")
 
-    private static let time: DateFormatter = {
+    /// Форматтер на текущем языке: интерфейс может сменить язык на ходу, поэтому не храним их.
+    private static func formatter(_ setup: (DateFormatter) -> Void) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.dateFormat = "HH:mm"
+        formatter.locale = Lang.current.locale
+        setup(formatter)
         return formatter
-    }()
+    }
 
-    private static let day: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate("d MMM")
-        return formatter
-    }()
-
-    private static let long: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.dateStyle = .long
-        formatter.timeStyle = .short
-        return formatter
-    }()
+    private static var time: DateFormatter { formatter { $0.dateFormat = "HH:mm" } }
+    private static var shortDay: DateFormatter { formatter { $0.setLocalizedDateFormatFromTemplate("d MMM") } }
+    private static var long: DateFormatter {
+        formatter {
+            $0.dateStyle = .long
+            $0.timeStyle = .short
+        }
+    }
 
     static func parse(_ iso: String?) -> Date? {
         iso.flatMap { parser.date(from: $0) }
@@ -889,25 +1115,27 @@ enum Dates {
         guard let date = parse(iso) else { return nil }
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return time.string(from: date) }
-        if calendar.isDateInYesterday(date) { return "вчера" }
-        return day.string(from: date)
+        if calendar.isDateInYesterday(date) { return tr("вчера", "yesterday") }
+        return shortDay.string(from: date)
+    }
+
+    /// Дата отметки: в журнале она записана как ГГГГ-ММ-ДД.
+    static func day(_ ymd: String?) -> String? {
+        guard let ymd, let date = parse("\(ymd)T12:00:00Z") else { return ymd }
+        return shortDay.string(from: date)
     }
 
     static func full(_ iso: String?) -> String? {
         parse(iso).map { long.string(from: $0) }
     }
 
-    private static let relative: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = locale
-        formatter.unitsStyle = .short
-        return formatter
-    }()
-
     /// Для веток: как давно их трогали. Возраст здесь важнее точной даты.
     static func ago(_ iso: String?) -> String? {
         guard let date = parse(iso) else { return nil }
-        if date.timeIntervalSinceNow > -60 { return "сейчас" }
+        if date.timeIntervalSinceNow > -60 { return tr("сейчас", "just now") }
+        let relative = RelativeDateTimeFormatter()
+        relative.locale = Lang.current.locale
+        relative.unitsStyle = .short
         return relative.localizedString(for: date, relativeTo: Date())
     }
 

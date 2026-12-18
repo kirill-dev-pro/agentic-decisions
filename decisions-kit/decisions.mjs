@@ -9,10 +9,34 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Растёт, когда меняются правила или команды, на которые они ссылаются.
+// По нему приложение понимает, что копия утилиты в проекте устарела.
+const VERSION = 2;
+
 const SELF = fs.realpathSync(fileURLToPath(import.meta.url));
 const SELF_DIR = path.dirname(SELF);
 // Копия, которую init кладёт в проект, лежит в <журнал>/.tool/.
 const VENDORED = path.basename(SELF_DIR) === '.tool';
+const LANGS = ['en', 'ru'];
+
+// Язык сообщений: --lang, иначе язык журнала проекта, иначе английский.
+// Записи журнала пишутся на языке его правил, а не на языке сообщений.
+let LANG = 'en';
+const t = (ru, en) => (LANG === 'ru' ? ru : en);
+// count(3, ['запись', 'записи', 'записей'], ['entry', 'entries']) → «3 записи» или «3 entries».
+const count = (n, ru, en) => `${n} ${LANG === 'ru' ? plural(n, ...ru) : n === 1 ? en[0] : en[1]}`;
+
+// Язык правил узнаём по заголовку README.md в папке журнала.
+function detectLang(journalDir) {
+  try {
+    const head = fs.readFileSync(path.join(journalDir, 'README.md'), 'utf8').split('\n', 1)[0];
+    if (/журнал решений/i.test(head)) return 'ru';
+    if (/decision log/i.test(head)) return 'en';
+  } catch {
+    // README нет: язык не известен
+  }
+  return null;
+}
 
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const SERVICE_FILES = new Set(['README.md', 'EDITOR.md']);
@@ -47,7 +71,10 @@ function setup(startDir, dirOption) {
   const top = git(['rev-parse', '--show-toplevel'], { cwd: startDir, allowFail: true });
   if (!top) {
     throw new Fail(
-      `В папке ${startDir} нет git-репозитория. Журнал решений строится по истории git, поэтому здесь показывать нечего. Открой папку, где лежит репозиторий проекта, или создай его командой git init.`,
+      t(
+        `В папке ${startDir} нет git-репозитория. Журнал решений строится по истории git, поэтому здесь показывать нечего. Открой папку, где лежит репозиторий проекта, или создай его командой git init.`,
+        `There is no git repository in ${startDir}. The decision log is built from git history, so there is nothing to show here. Open the folder with the project's repository, or create one with git init.`,
+      ),
     );
   }
   ROOT = fs.realpathSync(top.trim());
@@ -91,9 +118,9 @@ function defaultBranch() {
 // Возвращает базу и цель сравнения. Цель — либо коммит, либо дерево рабочей копии.
 function resolveRange(arg, commit) {
   if (commit) {
-    if (!isCommit(commit)) throw new Fail(`Не нашёл коммит ${commit}`);
+    if (!isCommit(commit)) throw new Fail(t(`Не нашёл коммит ${commit}`, `Commit ${commit} not found`));
     const parent = isCommit(`${commit}^1`) ? `${commit}^1` : EMPTY_TREE;
-    const baseLabel = parent === EMPTY_TREE ? 'начало истории' : short(parent);
+    const baseLabel = parent === EMPTY_TREE ? t('начало истории', 'start of history') : short(parent);
     return { base: parent, target: commit, tip: commit, worktree: null, baseLabel, targetLabel: short(commit) };
   }
 
@@ -104,7 +131,7 @@ function resolveRange(arg, commit) {
     const base = a || 'HEAD';
     const tip = b || 'HEAD';
     for (const rev of [base, tip]) {
-      if (!isCommit(rev)) throw new Fail(`Не нашёл коммит ${rev}`);
+      if (!isCommit(rev)) throw new Fail(t(`Не нашёл коммит ${rev}`, `Commit ${rev} not found`));
     }
     return { base, target: tip, tip, worktree: null, baseLabel: base, targetLabel: tip };
   }
@@ -112,14 +139,15 @@ function resolveRange(arg, commit) {
   const tree = snapshotWorktree();
   const headTree = head ? git(['rev-parse', 'HEAD^{tree}']).trim() : EMPTY_TREE;
   const dirty = tree !== headTree;
-  const targetLabel = dirty ? 'рабочая копия' : `HEAD (${short('HEAD')})`;
+  const targetLabel = dirty ? t('рабочая копия', 'working copy') : `HEAD (${short('HEAD')})`;
   const result = { target: tree, tip: head, worktree: dirty ? tree : null, targetLabel };
+  const emptyRepo = t('пустой репозиторий', 'empty repository');
 
   if (arg) {
-    if (!isCommit(arg)) throw new Fail(`Не нашёл коммит ${arg}`);
+    if (!isCommit(arg)) throw new Fail(t(`Не нашёл коммит ${arg}`, `Commit ${arg} not found`));
     return { ...result, base: arg, baseLabel: arg };
   }
-  if (!head) return { ...result, base: EMPTY_TREE, baseLabel: 'пустой репозиторий' };
+  if (!head) return { ...result, base: EMPTY_TREE, baseLabel: emptyRepo };
 
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
   const main = defaultBranch();
@@ -129,7 +157,7 @@ function resolveRange(arg, commit) {
   }
   if (dirty) return { ...result, base: head, baseLabel: `HEAD (${short('HEAD')})` };
   if (isCommit('HEAD~1')) return { ...result, base: 'HEAD~1', baseLabel: `HEAD~1 (${short('HEAD~1')})` };
-  return { ...result, base: EMPTY_TREE, baseLabel: 'пустой репозиторий' };
+  return { ...result, base: EMPTY_TREE, baseLabel: emptyRepo };
 }
 
 // ---------------------------------------------------------------- разбор записей
@@ -142,25 +170,52 @@ const FIELD_KEYS = new Map([
   ['basis', 'basis'],
   ['заменяет', 'supersedes'],
   ['supersedes', 'supersedes'],
+  ['отметка', 'mark'],
+  ['mark', 'mark'],
 ]);
 const STATEMENT_KEYS = new Set(['постановка', 'задача', 'task']);
+
+// Отметки ставит человек: согласен с решением или просит его переделать.
+// Строк может быть несколько, действует последняя.
+const MARK_TYPES = [
+  { id: 'agree', ru: 'согласен', en: 'agree', aliases: ['согласен', 'согласна', 'agree', 'agreed'] },
+  { id: 'redo', ru: 'переделать', en: 'redo', aliases: ['переделать', 'redo'] },
+];
+
+function parseMark(value) {
+  const low = value.toLowerCase();
+  // Слово целиком: «agree» не должно совпасть с началом «agreed».
+  const fits = (a) => low.startsWith(a) && !/\p{L}/u.test(low[a.length] ?? '');
+  const type = MARK_TYPES.find((m) => m.aliases.some(fits));
+  if (!type) return { type: null, who: '', date: null, comment: '', raw: value.trim() };
+  const alias = type.aliases.find(fits);
+  const rest = value.slice(alias.length).replace(/^[\s—–\-:]+/, '');
+  const m = /^(.*?),\s*(\d{4}-\d{2}-\d{2})\s*(?::\s*([\s\S]*))?$/.exec(rest);
+  const unquote = (s) => s.trim().replace(/^[«"“„]([\s\S]*)[»"”]$/, '$1').trim();
+  if (!m) return { type: type.id, who: rest.trim(), date: null, comment: '', raw: value.trim() };
+  return { type: type.id, who: m[1].trim(), date: m[2], comment: unquote(m[3] ?? ''), raw: value.trim() };
+}
 
 // Порядок здесь — порядок показа: сначала то, что требует больше внимания.
 // Первым в aliases стоит название, которым тип пишут сейчас. Дальше английское и прежние:
 // старые журналы и журналы на английском читаются так же.
 const BASIS_TYPES = [
-  { id: 'default', label: 'агент решил сам', aliases: ['агент решил сам', 'решил сам', "agent's decision", 'agent decision', 'decided by agent', 'по умолчанию', 'default'] },
-  { id: 'tried', label: 'проверено агентом', aliases: ['проверено агентом', 'протестировано агентом', 'tested by agent', 'verified by agent', 'пробовал', 'tried'] },
-  { id: 'constraint', label: 'внешнее ограничение', aliases: ['внешнее ограничение', 'внешние ограничения', 'external constraint', 'ограничение', 'constraint'] },
-  { id: 'team', label: 'решено командой', aliases: ['решено командой', 'решила команда', "team's decision", 'team decision', 'decided by team'] },
-  { id: 'developer', label: 'решено разработчиком', aliases: ['решено разработчиком', 'решил разработчик', "developer's decision", 'developer decision', 'decided by developer'] },
+  { id: 'default', ru: 'агент решил сам', en: "agent's decision", aliases: ['агент решил сам', 'решил сам', "agent's decision", 'agent decision', 'decided by agent', 'по умолчанию', 'default'] },
+  { id: 'tried', ru: 'проверено агентом', en: 'tested by agent', aliases: ['проверено агентом', 'протестировано агентом', 'tested by agent', 'verified by agent', 'пробовал', 'tried'] },
+  { id: 'constraint', ru: 'внешнее ограничение', en: 'external constraint', aliases: ['внешнее ограничение', 'внешние ограничения', 'external constraint', 'ограничение', 'constraint'] },
+  { id: 'team', ru: 'решено командой', en: "team's decision", aliases: ['решено командой', 'решила команда', "team's decision", 'team decision', 'decided by team'] },
+  { id: 'developer', ru: 'решено разработчиком', en: "developer's decision", aliases: ['решено разработчиком', 'решил разработчик', "developer's decision", 'developer decision', 'decided by developer'] },
   // Прежние правила не различали, кто решил: разработчик или команда. Угадывать не берёмся.
-  { id: 'human', label: 'решено человеком', aliases: ['сказал человек', 'сказал пользователь', 'human said', 'user said'] },
+  { id: 'human', ru: 'решено человеком', en: 'decided by a person', aliases: ['сказал человек', 'сказал пользователь', 'human said', 'user said'] },
 ];
 // За этими типами стоят слова человека, поэтому в основании ждём цитату.
 const SPOKEN = new Set(['team', 'developer', 'human']);
-const BASIS_ORDER = new Map(BASIS_TYPES.map((t, i) => [t.id, i + 1]));
-const basisLabel = (id) => BASIS_TYPES.find((t) => t.id === id)?.label ?? 'тип основания не указан';
+const BASIS_ORDER = new Map(BASIS_TYPES.map((b, i) => [b.id, i + 1]));
+const basisLabel = (id) => {
+  const type = BASIS_TYPES.find((b) => b.id === id);
+  return type ? type[LANG] : t('тип основания не указан', 'basis type missing');
+};
+const markLabel = (id, lang = LANG) => MARK_TYPES.find((m) => m.id === id)?.[lang] ?? id;
 
 function parseBasis(value) {
   const low = value.toLowerCase().replace(/[’`]/g, "'");
@@ -187,7 +242,7 @@ function parseFile(text, file) {
     if (!fence) {
       const h2 = /^##\s+(.+?)\s*#*$/.exec(line);
       if (h2) {
-        rec = { file, heading: h2[1].trim(), line: index + 1, instead: '', basis: '', supersedes: '', extra: '', bodyLines: 0 };
+        rec = { file, heading: h2[1].trim(), line: index + 1, instead: '', basis: '', supersedes: '', extra: '', marks: [], bodyLines: 0 };
         doc.records.push(rec);
         field = null;
         return;
@@ -210,11 +265,19 @@ function parseFile(text, file) {
     const key = kv ? kv[1].trim().toLowerCase() : null;
 
     if (rec) {
-      rec.bodyLines += 1;
-      if (key && FIELD_KEYS.has(key)) {
-        field = FIELD_KEYS.get(key);
+      const known = key ? FIELD_KEYS.get(key) : undefined;
+      // Отметки дописывает человек, длину записи агента они не меняют.
+      if (known === 'mark') {
+        field = 'mark';
+        rec.marks.push(kv[2].trim());
+      } else if (known) {
+        rec.bodyLines += 1;
+        field = known;
         rec[field] = kv[2].trim();
+      } else if (field === 'mark') {
+        rec.marks[rec.marks.length - 1] += ` ${line.trim()}`;
       } else {
+        rec.bodyLines += 1;
         const target = field ?? 'extra';
         rec[target] = `${rec[target]} ${line.trim()}`.trim();
       }
@@ -230,6 +293,8 @@ function parseFile(text, file) {
     const basis = parseBasis(r.basis);
     r.basisType = basis.type;
     r.basisText = basis.text;
+    r.marks = r.marks.map(parseMark);
+    r.review = r.marks.at(-1)?.type ?? null;
   }
   return doc;
 }
@@ -310,26 +375,38 @@ function lintRecords(records, journal) {
   const push = (level, r, msg) => issues.push({ level, file: r.file, heading: r.heading, msg });
 
   for (const r of records) {
-    if (!r.instead) push('error', r, 'нет поля «вместо»: если альтернативу назвать нельзя, это не решение');
+    if (!r.instead) {
+      push('error', r, t('нет поля «вместо»: если альтернативу назвать нельзя, это не решение', 'no “instead” field: if no alternative can be named, it is not a decision'));
+    }
 
     if (!r.basis) {
-      push('error', r, 'нет поля «основание»');
+      push('error', r, t('нет поля «основание»', 'no “basis” field'));
     } else if (!r.basisType) {
       push(
         'error',
         r,
-        'основание должно начинаться с типа: решено разработчиком, решено командой, проверено агентом, внешнее ограничение или агент решил сам',
+        t(
+          'основание должно начинаться с типа: решено разработчиком, решено командой, проверено агентом, внешнее ограничение или агент решил сам',
+          "basis must start with a type: developer's decision, team's decision, tested by agent, external constraint or agent's decision",
+        ),
       );
     } else if (SPOKEN.has(r.basisType) && !/[«"“„].+?[»"”]/.test(r.basisText)) {
-      push('warn', r, `основание «${basisLabel(r.basisType)}» без цитаты`);
+      push('warn', r, t(`основание «${basisLabel(r.basisType)}» без цитаты`, `“${basisLabel(r.basisType)}” basis without a quote`));
     } else if (r.basisType === 'team' && !/\d{1,2}[./]\d{1,2}|\d{4}-\d{2}-\d{2}|https?:\/\//.test(r.basisText)) {
-      push('warn', r, 'основание «решено командой» без даты или ссылки: напиши, кто, когда и где это сказал');
+      push(
+        'warn',
+        r,
+        t(
+          'основание «решено командой» без даты или ссылки: напиши, кто, когда и где это сказал',
+          "“team's decision” basis without a date or link: say who said it, when and where",
+        ),
+      );
     } else if ((r.basisType === 'tried' || r.basisType === 'constraint') && !r.basisText) {
-      push('warn', r, `основание «${basisLabel(r.basisType)}» ничем не подтверждено`);
+      push('warn', r, t(`основание «${basisLabel(r.basisType)}» ничем не подтверждено`, `“${basisLabel(r.basisType)}” basis has nothing to back it`));
     }
 
-    if (r.heading.length > MAX_HEADING) push('warn', r, `заголовок длиннее ${MAX_HEADING} знаков`);
-    if (r.bodyLines > MAX_BODY_LINES) push('warn', r, `запись длиннее ${MAX_BODY_LINES} строк`);
+    if (r.heading.length > MAX_HEADING) push('warn', r, t(`заголовок длиннее ${MAX_HEADING} знаков`, `heading is longer than ${MAX_HEADING} characters`));
+    if (r.bodyLines > MAX_BODY_LINES) push('warn', r, t(`запись длиннее ${MAX_BODY_LINES} строк`, `entry is longer than ${MAX_BODY_LINES} lines`));
   }
 
   for (const file of new Set(records.map((r) => r.file))) {
@@ -339,7 +416,10 @@ function lintRecords(records, journal) {
         level: 'warn',
         file,
         heading: null,
-        msg: `в файле ${total} ${plural(total, 'запись', 'записи', 'записей')} при лимите ${MAX_RECORDS}: оставь те, что дороже всего отменить`,
+        msg: t(
+          `в файле ${total} ${plural(total, 'запись', 'записи', 'записей')} при лимите ${MAX_RECORDS}: оставь те, что дороже всего отменить`,
+          `the file has ${total} entries, the limit is ${MAX_RECORDS}: keep the ones that are most expensive to undo`,
+        ),
       });
     }
   }
@@ -460,7 +540,7 @@ const ENV_IGNORED = new Set(['NODE_ENV', 'CI', 'HOME', 'PATH', 'PWD', 'DEBUG', '
 
 const listFiles = (files) => {
   const names = files.map((f) => f.path);
-  return names.length > 4 ? `${names.slice(0, 4).join(', ')} и ещё ${names.length - 4}` : names.join(', ');
+  return names.length > 4 ? `${names.slice(0, 4).join(', ')} ${t('и ещё', 'and')} ${names.length - 4}${t('', ' more')}` : names.join(', ');
 };
 
 // Изменения, которые похожи на решения. Судить о них будет человек или редактор,
@@ -475,14 +555,14 @@ function findTriggers(base, target, files, added, records) {
     for (const [name, kind] of after) {
       if (before.has(name) || name.startsWith('@types/')) continue;
       triggers.push({
-        text: `новая зависимость ${name}${kind === 'dev' ? ' (для разработки)' : ''}`,
+        text: t(`новая зависимость ${name}${kind === 'dev' ? ' (для разработки)' : ''}`, `new dependency ${name}${kind === 'dev' ? ' (development)' : ''}`),
         where: f.path,
         needles: needlesForPackage(name),
       });
     }
     for (const name of before.keys()) {
       if (after.has(name) || name.startsWith('@types/')) continue;
-      triggers.push({ text: `удалена зависимость ${name}`, where: f.path, needles: needlesForPackage(name) });
+      triggers.push({ text: t(`удалена зависимость ${name}`, `removed dependency ${name}`), where: f.path, needles: needlesForPackage(name) });
     }
   }
 
@@ -495,7 +575,7 @@ function findTriggers(base, target, files, added, records) {
       .filter((text) => !f.path.endsWith('Package.swift') || text.includes('.package('));
     if (lines.length) {
       const sample = lines.slice(0, 3).join('; ') + (lines.length > 3 ? '; …' : '');
-      triggers.push({ text: `изменён список зависимостей: ${sample}`, where: f.path, needles: [] });
+      triggers.push({ text: t(`изменён список зависимостей: ${sample}`, `dependency list changed: ${sample}`), where: f.path, needles: [] });
     }
   }
 
@@ -504,7 +584,7 @@ function findTriggers(base, target, files, added, records) {
       f.status !== 'D' &&
       (SCHEMA_FILE.test(f.path) || (f.status === 'A' && (MIGRATION_DIR.test(f.path) || /\.sql$/i.test(f.path)))),
   );
-  if (schema.length) triggers.push({ text: 'изменена схема данных', where: listFiles(schema), needles: [] });
+  if (schema.length) triggers.push({ text: t('изменена схема данных', 'data schema changed'), where: listFiles(schema), needles: [] });
 
   const envNames = new Map();
   for (const line of added) {
@@ -524,14 +604,16 @@ function findTriggers(base, target, files, added, records) {
     const existed =
       base !== EMPTY_TREE &&
       git(['grep', '-q', '-w', '-F', name, base, '--', '.', `:(exclude)${DIR}`], { allowFail: true }) !== null;
-    if (!existed) triggers.push({ text: `новая настройка окружения ${name}`, where: file, needles: needlesForEnv(name) });
+    if (!existed) {
+      triggers.push({ text: t(`новая настройка окружения ${name}`, `new environment setting ${name}`), where: file, needles: needlesForEnv(name) });
+    }
   }
 
   const infra = files.filter((f) => INFRA.test(f.path));
-  if (infra.length) triggers.push({ text: 'изменён деплой или инфраструктура', where: listFiles(infra), needles: [] });
+  if (infra.length) triggers.push({ text: t('изменён деплой или инфраструктура', 'deployment or infrastructure changed'), where: listFiles(infra), needles: [] });
 
   const deleted = files.filter((f) => f.status === 'D' && !NOT_A_FEATURE.test(f.path));
-  if (deleted.length) triggers.push({ text: `удалено файлов: ${deleted.length}`, where: listFiles(deleted), needles: [] });
+  if (deleted.length) triggers.push({ text: t(`удалено файлов: ${deleted.length}`, `files deleted: ${deleted.length}`), where: listFiles(deleted), needles: [] });
 
   const haystack = records.map((r) => ({
     heading: r.heading,
@@ -576,7 +658,10 @@ function orderNotes(range, commits, fresh) {
         if (present.length < 2 || codeBefore < 2) return [];
         const n = present.length;
         return [
-          `${n} ${plural(n, 'запись появилась', 'записи появились', 'записей появились')} одним шагом после ${codeBefore} ${plural(codeBefore, 'шага', 'шагов', 'шагов')} с кодом: проверь, не писали ли их в конце работы, а не в момент выбора`,
+          t(
+            `${n} ${plural(n, 'запись появилась', 'записи появились', 'записей появились')} одним шагом после ${codeBefore} ${plural(codeBefore, 'шага', 'шагов', 'шагов')} с кодом: проверь, не писали ли их в конце работы, а не в момент выбора`,
+            `${n} entries appeared in one step after ${codeBefore} steps with code: check that they were not written at the end of the work instead of at the moment of choice`,
+          ),
         ];
       }
     }
@@ -626,11 +711,14 @@ function buildReport(range) {
       level: 'warn',
       file: r.file,
       heading: r.heading,
-      msg: 'изменена запись, которая уже была в журнале: вместо правки допиши новую запись с полем «заменяет»',
+      msg: t(
+        'изменена запись, которая уже была в журнале: вместо правки допиши новую запись с полем «заменяет»',
+        'an entry that was already in the log was edited: add a new entry with a “supersedes” field instead',
+      ),
     });
   }
   for (const r of delta.removed) {
-    issues.push({ level: 'warn', file: r.file, heading: r.heading, msg: 'удалена запись, которая уже была в журнале' });
+    issues.push({ level: 'warn', file: r.file, heading: r.heading, msg: t('удалена запись, которая уже была в журнале', 'an entry that was already in the log was deleted') });
   }
 
   const tasks = groupByTask(fresh, after);
@@ -650,9 +738,9 @@ function buildReport(range) {
 
 const normalize = (s) => s.toLowerCase().replace(/[«»"“”„'`.,:;!?()]/g, '').replace(/\s+/g, ' ').trim();
 
-function buildLog() {
-  const journal = readJournal(snapshotWorktree());
-  const all = [...journal.values()].flatMap((doc) => doc.records);
+// Связывает записи с их заменами по полю «заменяет». Ищем по всему журналу:
+// замена обычно лежит в файле другой задачи.
+function linkSupersedes(all) {
   for (const r of all) {
     if (!r.supersedes) continue;
     const wanted = normalize(r.supersedes);
@@ -663,6 +751,14 @@ function buildLog() {
     });
     if (old) old.supersededBy = r.heading;
   }
+  // Просьба переделать закрывается сама, когда у записи появляется замена.
+  for (const r of all) r.redoOpen = r.review === 'redo' && !r.supersededBy;
+}
+
+function buildLog() {
+  const journal = readJournal(snapshotWorktree());
+  const all = [...journal.values()].flatMap((doc) => doc.records);
+  linkSupersedes(all);
   const tasks = [...journal.values()]
     .filter((doc) => doc.records.length)
     .map((doc) => ({ file: doc.file, title: doc.title ?? path.basename(doc.file, '.md'), statement: doc.statement, records: doc.records }))
@@ -680,11 +776,11 @@ function plural(n, one, few, many) {
 
 function statsLine(stats) {
   const parts = [];
-  if (stats.commits) parts.push(`${stats.commits} ${plural(stats.commits, 'коммит', 'коммита', 'коммитов')}`);
-  if (stats.uncommitted) parts.push('есть незакоммиченное');
+  if (stats.commits) parts.push(count(stats.commits, ['коммит', 'коммита', 'коммитов'], ['commit', 'commits']));
+  if (stats.uncommitted) parts.push(t('есть незакоммиченное', 'uncommitted changes'));
   const n = stats.files.length;
   // Не «файлов кода»: сюда попадает всё вне журнала, в том числе документы и картинки.
-  parts.push(`изменено файлов: ${n}`);
+  parts.push(t(`изменено файлов: ${n}`, `files changed: ${n}`));
   parts.push(`+${stats.insertions} −${stats.deletions}`);
   return parts.join(' · ');
 }
@@ -699,15 +795,31 @@ const red = paint('31');
 const yellow = paint('33');
 const green = paint('32');
 
+// «переделать — Кирилл, 2026-12-18: «храни на диске»» на языке сообщений.
+function markText(m) {
+  if (!m.type) return m.raw;
+  const who = [m.who, m.date].filter(Boolean).join(', ');
+  const quote = m.comment ? t(`: «${m.comment}»`, `: “${m.comment}”`) : '';
+  return `${markLabel(m.type)}${who ? ` — ${who}` : ''}${quote}`;
+}
+
 function recordText(r) {
   const lines = [];
   const label = basisLabel(r.basisType).toUpperCase();
-  const status = r.supersededBy ? dim(` (заменено: «${r.supersededBy}»)`) : r.changed ? dim(' (изменена)') : '';
+  const status = r.supersededBy
+    ? dim(t(` (заменено: «${r.supersededBy}»)`, ` (superseded by “${r.supersededBy}”)`))
+    : r.changed
+      ? dim(t(' (изменена)', ' (edited)'))
+      : '';
   lines.push(`  ${bold(r.heading)}${status}`);
-  lines.push(`    ${dim('вместо:')} ${r.instead || '—'}`);
-  lines.push(`    ${dim('основание:')} ${r.basisType === 'default' ? yellow(label) : label}${r.basisText ? ` — ${r.basisText}` : ''}`);
-  if (r.supersedes) lines.push(`    ${dim('заменяет:')} ${r.supersedes}`);
+  lines.push(`    ${dim(t('вместо:', 'instead:'))} ${r.instead || '—'}`);
+  lines.push(`    ${dim(t('основание:', 'basis:'))} ${r.basisType === 'default' ? yellow(label) : label}${r.basisText ? ` — ${r.basisText}` : ''}`);
+  if (r.supersedes) lines.push(`    ${dim(t('заменяет:', 'supersedes:'))} ${r.supersedes}`);
   if (r.extra) lines.push(`    ${dim(r.extra)}`);
+  for (const m of r.marks ?? []) {
+    const text = markText(m);
+    lines.push(`    ${dim(t('отметка:', 'mark:'))} ${m.type === 'redo' && r.redoOpen ? yellow(text) : text}`);
+  }
   return lines.join('\n');
 }
 
@@ -715,7 +827,7 @@ function tasksText(tasks) {
   const out = [];
   for (const task of tasks) {
     out.push('', bold(task.title) + dim(`  ${task.file}`));
-    if (task.statement) out.push(dim(`Постановка: ${task.statement}`));
+    if (task.statement) out.push(dim(`${t('Постановка', 'Task')}: ${task.statement}`));
     for (const r of task.records) out.push('', recordText(r));
   }
   return out;
@@ -723,26 +835,26 @@ function tasksText(tasks) {
 
 function reportText(rep) {
   const out = [];
-  out.push(bold(`Дельта решений · ${rep.project}`));
+  out.push(bold(`${t('Дельта решений', 'Decision delta')} · ${rep.project}`));
   out.push(dim(`${rep.range.baseLabel} → ${rep.range.targetLabel} · ${statsLine(rep.stats)}`));
 
   if (rep.tasks.length) out.push(...tasksText(rep.tasks));
-  else out.push('', 'Новых решений нет.');
+  else out.push('', t('Новых решений нет.', 'No new decisions.'));
 
   if (rep.triggers.length) {
-    out.push('', bold('Возможно, решено молча'));
-    for (const t of rep.triggers) {
-      const mark = t.mentionedIn ? green('✓') : yellow('?');
-      const note = t.mentionedIn ? `упомянуто в «${t.mentionedIn}»` : 'записи нет';
-      out.push(`  ${mark} ${t.text} ${dim(`(${t.where})`)} — ${note}`);
+    out.push('', bold(t('Возможно, решено молча', 'Possibly decided silently')));
+    for (const tr of rep.triggers) {
+      const mark = tr.mentionedIn ? green('✓') : yellow('?');
+      const note = tr.mentionedIn ? t(`упомянуто в «${tr.mentionedIn}»`, `mentioned in “${tr.mentionedIn}”`) : t('записи нет', 'no entry');
+      out.push(`  ${mark} ${tr.text} ${dim(`(${tr.where})`)} — ${note}`);
     }
   }
 
   if (rep.issues.length || rep.notes.length) {
-    out.push('', bold('Замечания'));
+    out.push('', bold(t('Замечания', 'Issues')));
     for (const i of rep.issues) {
       const mark = i.level === 'error' ? red('✗') : yellow('!');
-      const where = i.heading ? `«${i.heading}»` : i.file;
+      const where = i.heading ? t(`«${i.heading}»`, `“${i.heading}”`) : i.file;
       out.push(`  ${mark} ${where}: ${i.msg}`);
     }
     for (const n of rep.notes) out.push(`  ${yellow('!')} ${n}`);
@@ -750,11 +862,17 @@ function reportText(rep) {
   return out.join('\n');
 }
 
+const logSummary = (log) =>
+  t(
+    `${log.total} ${plural(log.total, 'запись', 'записи', 'записей')}, действует ${log.active}`,
+    `${count(log.total, [], ['entry', 'entries'])}, ${log.active} in effect`,
+  );
+
 function logText(log) {
-  const out = [bold(`Журнал решений · ${log.project}`)];
-  out.push(dim(`${log.total} ${plural(log.total, 'запись', 'записи', 'записей')}, действует ${log.active}`));
+  const out = [bold(`${t('Журнал решений', 'Decision log')} · ${log.project}`)];
+  out.push(dim(logSummary(log)));
   if (log.tasks.length) out.push(...tasksText(log.tasks));
-  else out.push('', 'Журнал пуст.');
+  else out.push('', t('Журнал пуст.', 'The log is empty.'));
   return out.join('\n');
 }
 
@@ -772,9 +890,13 @@ const recordJson = (r) => ({
   supersededBy: r.supersededBy ?? null,
   extra: r.extra,
   changed: Boolean(r.changed),
+  marks: (r.marks ?? []).map((m) => ({ type: m.type ?? 'unknown', who: m.who, date: m.date, comment: m.comment, raw: m.raw })),
+  // Последняя отметка: agree, redo или null. redoOpen — просьба переделать ещё не выполнена.
+  review: r.review ?? null,
+  redoOpen: Boolean(r.redoOpen),
 });
 
-const taskJson = (t) => ({ file: t.file, title: t.title, statement: t.statement, records: t.records.map(recordJson) });
+const taskJson = (task) => ({ file: task.file, title: task.title, statement: task.statement, records: task.records.map(recordJson) });
 
 function reportJson(rep) {
   return {
@@ -783,15 +905,14 @@ function reportJson(rep) {
     target: rep.range.targetLabel,
     stats: { ...rep.stats, line: statsLine(rep.stats) },
     tasks: rep.tasks.map(taskJson),
-    triggers: rep.triggers.map((t) => ({ text: t.text, location: t.where, mentionedIn: t.mentionedIn })),
+    triggers: rep.triggers.map((tr) => ({ text: tr.text, location: tr.where, mentionedIn: tr.mentionedIn })),
     issues: rep.issues,
     notes: rep.notes,
   };
 }
 
 function logJson(log) {
-  const summary = `${log.total} ${plural(log.total, 'запись', 'записи', 'записей')}, действует ${log.active}`;
-  return { project: log.project, total: log.total, active: log.active, summary, tasks: log.tasks.map(taskJson) };
+  return { project: log.project, total: log.total, active: log.active, summary: logSummary(log), tasks: log.tasks.map(taskJson) };
 }
 
 function otherWorktrees() {
@@ -844,7 +965,7 @@ function listTasks() {
     for (const name of names.filter(Boolean)) if (!committed.has(name)) committed.set(name, date.trim());
   }
 
-  const tasks = [];
+  const docs = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
@@ -855,26 +976,34 @@ function listTasks() {
       }
       if (!isTaskFile(file)) continue;
       const doc = parseFile(fs.readFileSync(full, 'utf8'), file);
-      if (!doc.records.length) continue;
-      const uncommitted = dirty.has(file);
-      const named = /^(\d{4}-\d{2}-\d{2})/.exec(entry.name)?.[1];
-      const date =
-        (uncommitted ? isoTime(fs.statSync(full).mtimeMs) : committed.get(file)) ?? (named ? `${named}T12:00:00Z` : null);
-      tasks.push({
-        id: `task:${file}`,
-        file,
-        title: doc.title ?? path.basename(file, '.md'),
-        date,
-        records: doc.records.length,
-        preview: doc.records.map((r) => r.heading).join(' · '),
-        // По подписи приложение понимает, что в задаче появилось что-то, чего человек ещё не видел.
-        signature: crypto.createHash('sha1').update(doc.records.map((r) => recordKey(r) + recordBody(r)).join('\n')).digest('hex').slice(0, 16),
-        uncommitted,
-      });
+      if (doc.records.length) docs.push({ doc, file, full, name: entry.name });
     }
   };
   walk(journal);
-  const time = (t) => (t.date ? Date.parse(t.date) : 0);
+  // Закрыта ли просьба переделать, видно только по журналу целиком.
+  linkSupersedes(docs.flatMap(({ doc }) => doc.records));
+
+  const tasks = [];
+  for (const { doc, file, full, name } of docs) {
+    const uncommitted = dirty.has(file);
+    const named = /^(\d{4}-\d{2}-\d{2})/.exec(name)?.[1];
+    const date =
+      (uncommitted ? isoTime(fs.statSync(full).mtimeMs) : committed.get(file)) ?? (named ? `${named}T12:00:00Z` : null);
+    tasks.push({
+      id: `task:${file}`,
+      file,
+      title: doc.title ?? path.basename(file, '.md'),
+      date,
+      records: doc.records.length,
+      preview: doc.records.map((r) => r.heading).join(' · '),
+      // По подписи приложение понимает, что в задаче появилось что-то, чего человек ещё не видел.
+      signature: crypto.createHash('sha1').update(doc.records.map((r) => recordKey(r) + recordBody(r)).join('\n')).digest('hex').slice(0, 16),
+      uncommitted,
+      // Сколько решений человек просил переделать, а агент ещё не заменил.
+      redo: doc.records.filter((r) => r.redoOpen).length,
+    });
+  }
+  const time = (task) => (task.date ? Date.parse(task.date) : 0);
   return tasks.sort((a, b) => time(b) - time(a) || (a.file < b.file ? 1 : -1));
 }
 
@@ -886,7 +1015,8 @@ function buildListing() {
   const main = defaultBranch();
   const home = ROOT;
   const items = [];
-  const commits = (n) => `${n} ${plural(n, 'коммит', 'коммита', 'коммитов')}`;
+  const commits = (n) => count(n, ['коммит', 'коммита', 'коммитов'], ['commit', 'commits']);
+  const over = (n) => t(`${commits(n)} поверх ${main}`, `${commits(n)} ahead of ${main}`);
 
   // Папка, в которой открыта ветка: что в ней есть сверх основной ветки, включая незакоммиченное.
   const checkout = (id, kind, title, place) => {
@@ -900,7 +1030,7 @@ function buildListing() {
       id,
       kind,
       title,
-      meta: [ahead ? `${commits(ahead)} поверх ${main}` : null, range.worktree ? 'есть незакоммиченное' : null, place]
+      meta: [ahead ? over(ahead) : null, range.worktree ? t('есть незакоммиченное', 'uncommitted changes') : null, place]
         .filter(Boolean)
         .join(' · '),
       range: `${range.baseLabel} → ${range.targetLabel}`,
@@ -914,7 +1044,7 @@ function buildListing() {
 
   // Открытая папка стоит на своей ветке, а не на основной: её работа тоже ещё не в основной.
   if (head && main && branch !== main.replace(/^origin\//, '')) {
-    checkout('current', 'current', branch === 'HEAD' ? 'без ветки' : branch, 'открыта в этой папке');
+    checkout('current', 'current', branch === 'HEAD' ? t('без ветки', 'detached HEAD') : branch, t('открыта в этой папке', 'checked out in this folder'));
   }
 
   const busy = new Set(branch && branch !== 'HEAD' ? [branch] : []);
@@ -922,7 +1052,12 @@ function buildListing() {
     if (tree.branch) busy.add(tree.branch);
     ROOT = tree.path;
     try {
-      checkout(`worktree:${tree.path}`, 'worktree', tree.branch ?? path.basename(tree.path), `отдельная папка ${path.basename(tree.path)}`);
+      checkout(
+        `worktree:${tree.path}`,
+        'worktree',
+        tree.branch ?? path.basename(tree.path),
+        t(`отдельная папка ${path.basename(tree.path)}`, `separate folder ${path.basename(tree.path)}`),
+      );
     } catch (err) {
       if (!(err instanceof Fail)) throw err;
     } finally {
@@ -944,7 +1079,7 @@ function buildListing() {
         id: `branch:${name}`,
         kind: 'branch',
         title: name,
-        meta: `${commits(ahead)} поверх ${main}`,
+        meta: over(ahead),
         range: `${main} (${short(fork)}) → ${name}`,
         preview: headings.join(' · '),
         date,
@@ -959,10 +1094,13 @@ function buildListing() {
   const time = (item) => (item.date ? Date.parse(item.date) : 0);
   items.sort((a, b) => time(b) - time(a));
 
+  const initialized = fs.existsSync(path.join(ROOT, DIR));
   return {
     project: path.basename(ROOT),
     root: ROOT,
-    initialized: fs.existsSync(path.join(ROOT, DIR)),
+    initialized,
+    // Копия утилиты в проекте старее этой: правила не знают о новых командах, например об отметках.
+    rulesOutdated: initialized && rulesVersion() < VERSION,
     branch,
     defaultBranch: main,
     journalTotal: journalTotal(),
@@ -971,12 +1109,24 @@ function buildListing() {
   };
 }
 
+// Версия копии утилиты в проекте. Ищем строку, а не сравниваем файлы целиком:
+// форматтер проекта может переписать копию по-своему.
+function rulesVersion() {
+  const copy = path.join(ROOT, DIR, '.tool', 'decisions.mjs');
+  try {
+    if (fs.realpathSync(copy) === SELF) return VERSION;
+    return Number(/\bconst VERSION\s*=\s*(\d+)/.exec(fs.readFileSync(copy, 'utf8'))?.[1] ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
 // Страница одной задачи: все её записи и то, что известно об изменениях, вместе с которыми
 // она писалась, — незакоммиченная работа и коммиты, тронувшие файл задачи.
 function buildTask(file) {
   const log = buildLog();
   const task = log.tasks.find((t) => t.file === file);
-  if (!task) throw new Fail(`В журнале нет задачи ${file}`);
+  if (!task) throw new Fail(t(`В журнале нет задачи ${file}`, `There is no task ${file} in the log`));
 
   const dirty = dirtyPaths(file).length > 0;
   const commits = (git(['log', '--first-parent', '-n', '5', '--format=%H', '--', file], { allowFail: true }) ?? '')
@@ -998,12 +1148,12 @@ function buildTask(file) {
   // Ярлык говорит только то, что известно точно: файлы менялись рядом с задачей, а не «ради неё».
   const filesLabel =
     dirty && commits.length
-      ? 'Менялось вместе с задачей'
+      ? t('Менялось вместе с задачей', 'Changed along with the task')
       : dirty
-        ? 'Не закоммичено вместе с задачей'
+        ? t('Не закоммичено вместе с задачей', 'Uncommitted along with the task')
         : commits.length > 1
-          ? 'Менялось в тех же коммитах'
-          : 'Менялось в том же коммите';
+          ? t('Менялось в тех же коммитах', 'Changed in the same commits')
+          : t('Менялось в том же коммите', 'Changed in the same commit');
 
   return {
     project: log.project,
@@ -1011,7 +1161,7 @@ function buildTask(file) {
     target: '',
     stats: { line: '', files: [...files.values()], filesLabel },
     tasks: [taskJson(task)],
-    triggers: [...triggers.values()].map((t) => ({ text: t.text, location: t.where, mentionedIn: t.mentionedIn })),
+    triggers: [...triggers.values()].map((tr) => ({ text: tr.text, location: tr.where, mentionedIn: tr.mentionedIn })),
     issues: [...issues.values()],
     notes: [...notes],
   };
@@ -1055,7 +1205,7 @@ details li{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding-lef
 
 function page(title, body) {
   return `<!doctype html>
-<html lang="ru">
+<html lang="${LANG}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1072,12 +1222,13 @@ ${body}
 function recordHtml(r) {
   const cls = r.basisType ?? 'none';
   const state = r.supersededBy ? ' superseded' : '';
-  const rows = [`<dt>вместо</dt><dd>${esc(r.instead || '—')}</dd>`];
-  rows.push(`<dt>основание</dt><dd>${esc(r.basisText || (r.basisType ? '—' : r.basis || '—'))}</dd>`);
-  if (r.supersedes) rows.push(`<dt>заменяет</dt><dd>${esc(r.supersedes)}</dd>`);
-  if (r.supersededBy) rows.push(`<dt>заменено</dt><dd>${esc(r.supersededBy)}</dd>`);
-  if (r.extra) rows.push(`<dt>ещё</dt><dd>${esc(r.extra)}</dd>`);
-  const badge = basisLabel(r.basisType) + (r.changed ? ' · изменена' : '');
+  const rows = [`<dt>${t('вместо', 'instead')}</dt><dd>${esc(r.instead || '—')}</dd>`];
+  rows.push(`<dt>${t('основание', 'basis')}</dt><dd>${esc(r.basisText || (r.basisType ? '—' : r.basis || '—'))}</dd>`);
+  if (r.supersedes) rows.push(`<dt>${t('заменяет', 'supersedes')}</dt><dd>${esc(r.supersedes)}</dd>`);
+  if (r.supersededBy) rows.push(`<dt>${t('заменено', 'superseded by')}</dt><dd>${esc(r.supersededBy)}</dd>`);
+  if (r.extra) rows.push(`<dt>${t('ещё', 'more')}</dt><dd>${esc(r.extra)}</dd>`);
+  for (const m of r.marks ?? []) rows.push(`<dt>${t('отметка', 'mark')}</dt><dd>${esc(markText(m))}</dd>`);
+  const badge = basisLabel(r.basisType) + (r.changed ? t(' · изменена', ' · edited') : '');
   return `<article class="rec ${cls}${state}">
 <div class="badge">${esc(badge)}</div>
 <h4>${esc(r.heading)}</h4>
@@ -1109,48 +1260,52 @@ function chipsHtml(records) {
 
 function reportHtml(rep) {
   const body = [];
+  const title = `${t('Дельта решений', 'Decision delta')} · ${rep.project}`;
   body.push(`<header>
-<h1>Дельта решений · ${esc(rep.project)}</h1>
+<h1>${esc(title)}</h1>
 <div class="meta">${esc(rep.range.baseLabel)} → ${esc(rep.range.targetLabel)} · ${esc(statsLine(rep.stats))}</div>
 ${chipsHtml(rep.records)}
 </header>`);
 
-  body.push(rep.tasks.length ? tasksHtml(rep.tasks) : '<p class="empty">Новых решений нет.</p>');
+  body.push(rep.tasks.length ? tasksHtml(rep.tasks) : `<p class="empty">${t('Новых решений нет.', 'No new decisions.')}</p>`);
 
   if (rep.triggers.length) {
-    const items = rep.triggers.map((t) => {
-      const mark = t.mentionedIn ? '<span class="mark ok">✓</span>' : '<span class="mark warn">?</span>';
-      const note = t.mentionedIn ? `упомянуто в «${esc(t.mentionedIn)}»` : 'записи нет';
-      return `<li>${mark}${esc(t.text)} — ${note}<div class="where">${esc(t.where)}</div></li>`;
+    const items = rep.triggers.map((tr) => {
+      const mark = tr.mentionedIn ? '<span class="mark ok">✓</span>' : '<span class="mark warn">?</span>';
+      const note = tr.mentionedIn
+        ? t(`упомянуто в «${esc(tr.mentionedIn)}»`, `mentioned in “${esc(tr.mentionedIn)}”`)
+        : t('записи нет', 'no entry');
+      return `<li>${mark}${esc(tr.text)} — ${note}<div class="where">${esc(tr.where)}</div></li>`;
     });
-    body.push(`<h2>Возможно, решено молча</h2><ul>${items.join('')}</ul>`);
+    body.push(`<h2>${t('Возможно, решено молча', 'Possibly decided silently')}</h2><ul>${items.join('')}</ul>`);
   }
 
   if (rep.issues.length || rep.notes.length) {
     const items = rep.issues.map((i) => {
       const mark = i.level === 'error' ? '<span class="mark err">✗</span>' : '<span class="mark warn">!</span>';
-      const where = i.heading ? `«${esc(i.heading)}»` : esc(i.file);
+      const where = i.heading ? t(`«${esc(i.heading)}»`, `“${esc(i.heading)}”`) : esc(i.file);
       return `<li>${mark}${where}: ${esc(i.msg)}</li>`;
     });
     for (const n of rep.notes) items.push(`<li><span class="mark warn">!</span>${esc(n)}</li>`);
-    body.push(`<h2>Замечания</h2><ul>${items.join('')}</ul>`);
+    body.push(`<h2>${t('Замечания', 'Issues')}</h2><ul>${items.join('')}</ul>`);
   }
 
   if (rep.stats.files.length) {
     const items = rep.stats.files.map((f) => `<li><span class="mark">${esc(f.status)}</span>${esc(f.path)}</li>`);
-    body.push(`<details><summary>Код: ${esc(statsLine(rep.stats))}</summary><ul>${items.join('')}</ul></details>`);
+    body.push(`<details><summary>${t('Код', 'Code')}: ${esc(statsLine(rep.stats))}</summary><ul>${items.join('')}</ul></details>`);
   }
-  return page(`Дельта решений · ${rep.project}`, body.join('\n'));
+  return page(title, body.join('\n'));
 }
 
 function logHtml(log) {
   const body = [];
+  const title = `${t('Журнал решений', 'Decision log')} · ${log.project}`;
   body.push(`<header>
-<h1>Журнал решений · ${esc(log.project)}</h1>
-<div class="meta">${log.total} ${plural(log.total, 'запись', 'записи', 'записей')}, действует ${log.active}</div>
+<h1>${esc(title)}</h1>
+<div class="meta">${esc(logSummary(log))}</div>
 </header>`);
-  body.push(log.tasks.length ? tasksHtml(log.tasks) : '<p class="empty">Журнал пуст.</p>');
-  return page(`Журнал решений · ${log.project}`, body.join('\n'));
+  body.push(log.tasks.length ? tasksHtml(log.tasks) : `<p class="empty">${t('Журнал пуст.', 'The log is empty.')}</p>`);
+  return page(title, body.join('\n'));
 }
 
 function writeHtml(html, option, name) {
@@ -1164,7 +1319,7 @@ function openFile(file) {
   try {
     execFileSync(opener, [file], { stdio: 'ignore' });
   } catch {
-    console.error(`Не получилось открыть ${file}`);
+    console.error(t(`Не получилось открыть ${file}`, `Could not open ${file}`));
   }
 }
 
@@ -1186,8 +1341,13 @@ function cmdCheck(pos, opt) {
   console.log(reportText(rep));
   const errors = rep.issues.filter((i) => i.level === 'error').length;
   const warnings = rep.issues.length - errors + rep.notes.length;
-  const silent = rep.triggers.filter((t) => !t.mentionedIn).length;
-  console.log(`\nОшибок: ${errors}, предупреждений: ${warnings}, изменений без записи: ${silent}`);
+  const silent = rep.triggers.filter((tr) => !tr.mentionedIn).length;
+  console.log(
+    `\n${t(
+      `Ошибок: ${errors}, предупреждений: ${warnings}, изменений без записи: ${silent}`,
+      `Errors: ${errors}, warnings: ${warnings}, changes without an entry: ${silent}`,
+    )}`,
+  );
   if (errors) process.exitCode = 1;
 }
 
@@ -1196,7 +1356,7 @@ function cmdList() {
 }
 
 function cmdTask(pos) {
-  if (!pos[0]) throw new Fail('Укажи файл задачи: task decisions/ГГГГ-ММ-ДД-имя.md');
+  if (!pos[0]) throw new Fail(t('Укажи файл задачи: task decisions/ГГГГ-ММ-ДД-имя.md', 'Name the task file: task decisions/YYYY-MM-DD-name.md'));
   console.log(JSON.stringify(buildTask(pos[0])));
 }
 
@@ -1211,6 +1371,164 @@ function cmdLog(pos, opt) {
   }
 }
 
+// ---- отметки человека
+
+// Строки отметок пишутся на языке правил журнала, а не на языке сообщений.
+function journalLang() {
+  return detectLang(path.join(ROOT, DIR)) ?? LANG;
+}
+
+// Решения, которые человек просил переделать и которые ещё ничем не заменены.
+function cmdTodo(pos, opt) {
+  const open = buildLog().tasks.flatMap((task) => task.records.filter((r) => r.redoOpen).map((r) => ({ task, r })));
+  if (opt.json) {
+    return console.log(JSON.stringify(open.map(({ task, r }) => ({ task: task.title, ...recordJson(r) }))));
+  }
+  if (!open.length) {
+    console.log(t('Открытых отметок нет: человек не просил ничего переделать.', 'No open marks: nothing was asked to be redone.'));
+    return;
+  }
+
+  const tool = `node ${DIR}/.tool/decisions.mjs`;
+  const out = [bold(t(`Человек просит переделать: ${open.length}`, `Asked to redo: ${open.length}`))];
+  for (const { task, r } of open) {
+    out.push('', `  ${bold(r.heading)}`);
+    out.push(`    ${dim(t('задача:', 'task:'))} ${task.title} (${r.file}:${r.line})`);
+    out.push(`    ${dim(t('основание:', 'basis:'))} ${basisLabel(r.basisType)}${r.basisText ? ` — ${r.basisText}` : ''}`);
+    out.push(`    ${dim(t('отметка:', 'mark:'))} ${yellow(markText(r.marks.at(-1)))}`);
+  }
+  out.push(
+    '',
+    t(
+      `Прежде чем браться за задачу, перескажи эти отметки человеку и спроси, что с ними делать: переделать сейчас, отложить или оставить как есть.
+- Переделать: сделай и допиши в файл текущей задачи новую запись с полем «заменяет: <заголовок старой записи>» и основанием «решено разработчиком» с его словами в кавычках. Отметка закроется сама.
+- Отложить: ничего не меняй, в следующей сессии отметка появится здесь снова.
+- Оставить как есть: ${tool} mark <файл>:<строка> agree`,
+      `Before you start on the task, tell the person about these marks and ask what to do: redo now, postpone, or keep as is.
+- Redo: make the change and add a new entry to the current task file with "supersedes: <old entry heading>" and a "developer's decision" basis quoting their words. The mark closes by itself.
+- Postpone: change nothing; the mark will show up here again next session.
+- Keep as is: ${tool} mark <file>:<line> agree`,
+    ),
+  );
+  console.log(out.join('\n'));
+}
+
+// Запись по «файл:строка» или по файлу и заголовку.
+function findRecord(target, heading) {
+  const m = /^(.*?)(?::(\d+))?$/.exec(target);
+  const full = path.resolve(process.cwd(), m[1]);
+  const rel = path.relative(ROOT, full).split(path.sep).join('/');
+  if (!fs.existsSync(full) || !isTaskFile(rel) || rel.startsWith('..')) {
+    throw new Fail(t(`Нет файла задачи ${m[1]}`, `No task file ${m[1]}`));
+  }
+  const text = fs.readFileSync(full, 'utf8');
+  const doc = parseFile(text, rel);
+  if (heading) {
+    const found = doc.records.filter((r) => r.heading === heading);
+    if (found.length === 1) return { full, rel, text, rec: found[0] };
+    throw new Fail(
+      found.length
+        ? t(`В ${rel} несколько записей «${heading}»: укажи строку`, `${rel} has several entries “${heading}”: give the line`)
+        : t(`В ${rel} нет записи «${heading}»`, `There is no entry “${heading}” in ${rel}`),
+    );
+  }
+  if (m[2]) {
+    const rec = doc.records.find((r) => r.line === Number(m[2]));
+    if (rec) return { full, rel, text, rec };
+    throw new Fail(t(`В ${rel} на строке ${m[2]} нет заголовка записи`, `There is no entry heading at ${rel}:${m[2]}`));
+  }
+  throw new Fail(t('Укажи запись: <файл>:<строка> или --heading «заголовок»', 'Name the entry: <file>:<line> or --heading "heading"'));
+}
+
+// Строка отметки встаёт сразу после последней непустой строки записи.
+function insertLine(text, rec, line) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  let last = rec.line - 1;
+  let fence = false;
+  for (let i = rec.line; i < lines.length; i++) {
+    if (/^\s*```/.test(lines[i])) fence = !fence;
+    if (!fence && /^#{1,2}\s/.test(lines[i])) break;
+    if (lines[i].trim()) last = i;
+  }
+  lines.splice(last + 1, 0, line);
+  return lines.join(eol);
+}
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function cmdMark(pos, opt) {
+  const [target, kind] = pos;
+  const type = MARK_TYPES.find((m) => m.aliases.includes(String(kind ?? '').toLowerCase()))?.id;
+  if (!target || !type) {
+    throw new Fail(
+      t(
+        'Использование: mark <файл>:<строка> agree|redo [--comment «что поменять»]',
+        'Usage: mark <file>:<line> agree|redo [--comment "what to change"]',
+      ),
+    );
+  }
+  const comment = (opt.comment ?? pos.slice(2).join(' ')).replace(/\s+/g, ' ').trim();
+  if (type === 'redo' && !comment) {
+    throw new Fail(t('Для отметки «переделать» нужен комментарий: что поменять', 'A redo mark needs a comment: what to change'));
+  }
+  const { full, rel, text, rec } = findRecord(target, opt.heading);
+  const result = { file: rel, line: rec.line, heading: rec.heading, type, written: false, committed: false, commit: null, note: null };
+
+  const last = rec.marks.at(-1);
+  if (last && last.type === type && (type === 'agree' || last.comment === comment)) {
+    result.note = t('Такая отметка уже стоит, ничего не менял.', 'This mark is already there, nothing changed.');
+    return printMark(result, opt);
+  }
+
+  // Чужие незакоммиченные правки в файле задачи не должны уехать в коммит отметки.
+  const dirtyBefore = dirtyPaths(rel).length > 0;
+  const lang = journalLang();
+  const who = (git(['config', 'user.name'], { allowFail: true }) ?? '').trim() || os.userInfo().username;
+  const quoted = comment ? (lang === 'ru' ? `: «${comment}»` : `: "${comment}"`) : '';
+  const line = `${lang === 'ru' ? 'отметка' : 'mark'}: ${markLabel(type, lang)} — ${who}, ${today()}${quoted}`;
+  fs.writeFileSync(full, insertLine(text, rec, line));
+  result.written = true;
+
+  if (dirtyBefore) {
+    result.note = t(
+      'Отметка записана, но не закоммичена: в файле задачи уже были незакоммиченные правки.',
+      'The mark was written but not committed: the task file already had uncommitted changes.',
+    );
+    return printMark(result, opt);
+  }
+  const heading = rec.heading.length > 60 ? `${rec.heading.slice(0, 59)}…` : rec.heading;
+  const subject = lang === 'ru' ? `Отметка «${markLabel(type, 'ru')}»: ${heading}` : `Mark "${markLabel(type, 'en')}": ${heading}`;
+  try {
+    git(['commit', '-q', '-m', subject, '--', rel]);
+    result.committed = true;
+    result.commit = short('HEAD');
+  } catch (err) {
+    if (!(err instanceof Fail)) throw err;
+    const detail = err.message.split('\n').slice(1).join(' ').trim() || err.message;
+    result.note = t(`Отметка записана, но не закоммичена: ${detail}`, `The mark was written but not committed: ${detail}`);
+  }
+  printMark(result, opt);
+}
+
+function printMark(result, opt) {
+  if (opt.json) return console.log(JSON.stringify(result));
+  if (result.committed) {
+    console.log(
+      t(
+        `Отметка «${markLabel(result.type)}» записана и закоммичена (${result.commit}): «${result.heading}»`,
+        `Mark "${markLabel(result.type)}" written and committed (${result.commit}): “${result.heading}”`,
+      ),
+    );
+  }
+  if (result.note) console.log(result.note);
+}
+
+// ---- установка
+
 function upsertBlock(file, block) {
   const abs = path.join(ROOT, file);
   const existing = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : '';
@@ -1219,17 +1537,23 @@ function upsertBlock(file, block) {
   if (pattern.test(existing)) next = existing.replace(pattern, () => block);
   else if (existing.trim()) next = `${existing.trimEnd()}\n\n${block}\n`;
   else next = `${block}\n`;
-  if (next === existing) return 'без изменений';
+  if (next === existing) return t('без изменений', 'unchanged');
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, next);
-  return existing ? 'дополнен' : 'создан';
+  return existing ? t('дополнен', 'updated') : t('создан', 'created');
 }
 
 function cmdInit(pos, opt) {
-  if (VENDORED) throw new Fail('init запускается из набора, а не из копии внутри проекта');
+  if (VENDORED) throw new Fail(t('init запускается из набора, а не из копии внутри проекта', 'Run init from the kit, not from the copy inside a project'));
   setup(path.resolve(pos[0] ?? '.'), opt.dir);
 
-  const template = (name) => fs.readFileSync(path.join(SELF_DIR, 'templates', name), 'utf8').replaceAll('{{DIR}}', DIR);
+  // Язык правил выбирают один раз, при установке. Обновление сохраняет язык журнала,
+  // даже если сообщения просят на другом: журнал пишут агенты и читает команда.
+  const rulesLang = detectLang(path.join(ROOT, DIR)) ?? opt.lang ?? 'en';
+  LANG = opt.lang ?? rulesLang;
+
+  const template = (name) =>
+    fs.readFileSync(path.join(SELF_DIR, 'templates', rulesLang, name), 'utf8').replaceAll('{{DIR}}', DIR);
   const journal = path.join(ROOT, DIR);
   fs.mkdirSync(path.join(journal, '.tool'), { recursive: true });
 
@@ -1237,19 +1561,19 @@ function cmdInit(pos, opt) {
   for (const name of ['README.md', 'EDITOR.md']) {
     const dst = path.join(journal, name);
     if (fs.existsSync(dst) && !opt.force) {
-      log.push(`${DIR}/${name}: уже есть, не трогаю (--force перезапишет)`);
+      log.push(`${DIR}/${name}: ${t('уже есть, не трогаю (--force перезапишет)', 'already exists, left as is (--force overwrites)')}`);
     } else {
       fs.writeFileSync(dst, template(name));
-      log.push(`${DIR}/${name}: записан`);
+      log.push(`${DIR}/${name}: ${t('записан', 'written')}`);
     }
   }
   const tool = path.join(journal, '.tool', 'decisions.mjs');
   // В проекте самой утилиты на этом месте стоит ссылка на неё: копировать файл в самого себя нельзя.
   if (fs.existsSync(tool) && fs.realpathSync(tool) === SELF) {
-    log.push(`${DIR}/.tool/decisions.mjs: ссылка на саму утилиту, не трогаю`);
+    log.push(`${DIR}/.tool/decisions.mjs: ${t('ссылка на саму утилиту, не трогаю', 'a link to the tool itself, left as is')}`);
   } else {
     fs.copyFileSync(SELF, tool);
-    log.push(`${DIR}/.tool/decisions.mjs: записан`);
+    log.push(`${DIR}/.tool/decisions.mjs: ${t('записан', 'written')}`);
   }
 
   const block = template('agents-block.md').trim();
@@ -1258,31 +1582,70 @@ function cmdInit(pos, opt) {
     log.push(`${file}: ${upsertBlock(file, block)}`);
   }
 
-  console.log(`Журнал решений установлен в ${ROOT}\n`);
+  const run = `node ${DIR}/.tool/decisions.mjs`;
+  console.log(t(`Журнал решений установлен в ${ROOT}\n`, `Decision log installed in ${ROOT}\n`));
   for (const line of log) console.log(`  ${line}`);
-  console.log(`
+  console.log(
+    t(
+      `
 Дальше:
   1. Работай с агентом как обычно. Правила он возьмёт из ${DIR}/README.md.
-  2. Посмотреть дельту решений: node ${DIR}/.tool/decisions.mjs show --open
+  2. Посмотреть дельту решений: ${run} show --open
   3. Перед слиянием открой новую сессию агента и напиши: «Выполни ${DIR}/EDITOR.md»
-  4. Весь журнал целиком: node ${DIR}/.tool/decisions.mjs log --open`);
+  4. Весь журнал целиком: ${run} log --open`,
+      `
+Next:
+  1. Work with your agent as usual. It will take the rules from ${DIR}/README.md.
+  2. See the decision delta: ${run} show --open
+  3. Before merging, open a new agent session and say: "Follow ${DIR}/EDITOR.md"
+  4. The whole log: ${run} log --open`,
+    ),
+  );
 }
 
-const HELP = `Журнал решений
+const HELP = () =>
+  t(
+    `Журнал решений
 
-  init [путь] [--dir имя] [--force]   установить журнал в проект (запускается из набора)
+  init [путь] [--dir имя] [--force] [--lang en|ru]
+                                      установить журнал в проект (запускается из набора)
   show [база | A..B] [--html [файл]] [--open]
                                       дельта решений: новые записи, изменения без записи, замечания
   check [база | A..B]                 то же самое, но с кодом возврата 1 при ошибках формата
   log [--html [файл]] [--open]        весь журнал, новые задачи сверху
+  todo                                решения, которые человек просил переделать
+  mark <файл>:<строка> agree|redo [--comment текст]
+                                      поставить отметку под записью и закоммитить её
   list                                задачи журнала и несведённые ветки в JSON (для приложения)
   task <файл>                         одна задача: её записи и замечания к ним, в JSON (для приложения)
 
-show и log с --json печатают отчёт в JSON; show --commit <коммит> показывает один коммит.
+show, log и todo с --json печатают JSON; show --commit <коммит> показывает один коммит.
+--lang en|ru выбирает язык сообщений. Язык правил init выбирает при установке и потом сохраняет.
 
 База по умолчанию: точка ответвления от основной ветки; на основной ветке — HEAD,
 если есть незакоммиченные изменения, иначе предыдущий коммит. Сравнение идёт с рабочей
-копией, включая незакоммиченные и новые файлы.`;
+копией, включая незакоммиченные и новые файлы.`,
+    `Decision log
+
+  init [path] [--dir name] [--force] [--lang en|ru]
+                                      install the log into a project (run from the kit)
+  show [base | A..B] [--html [file]] [--open]
+                                      decision delta: new entries, changes without an entry, issues
+  check [base | A..B]                 the same, with exit code 1 on format errors
+  log [--html [file]] [--open]        the whole log, newest tasks first
+  todo                                decisions the person asked to redo
+  mark <file>:<line> agree|redo [--comment text]
+                                      add a mark under an entry and commit it
+  list                                log tasks and unmerged branches as JSON (for the app)
+  task <file>                         one task with its entries and issues, as JSON (for the app)
+
+show, log and todo print JSON with --json; show --commit <commit> shows a single commit.
+--lang en|ru picks the message language. init picks the rules language on install and keeps it afterwards.
+
+Default base: the fork point from the main branch; on the main branch, HEAD if there are
+uncommitted changes, otherwise the previous commit. The comparison target is the working
+copy, including uncommitted and new files.`,
+  );
 
 function parseArgs(argv) {
   const pos = [];
@@ -1295,25 +1658,37 @@ function parseArgs(argv) {
     else if (arg === '--json') opt.json = true;
     else if (arg === '--commit') opt.commit = argv[++i];
     else if (arg === '--dir') opt.dir = argv[++i];
-    else if (arg === '-h' || arg === '--help') opt.help = true;
-    else if (arg.startsWith('--')) throw new Fail(`Неизвестный параметр ${arg}`);
+    else if (arg === '--heading') opt.heading = argv[++i];
+    else if (arg === '--comment') opt.comment = argv[++i] ?? '';
+    else if (arg === '--lang') {
+      opt.lang = argv[++i];
+      if (!LANGS.includes(opt.lang)) throw new Fail(t(`Язык ${opt.lang}: есть en и ru`, `Language ${opt.lang}: en and ru are available`));
+    } else if (arg === '-h' || arg === '--help') opt.help = true;
+    else if (arg.startsWith('--')) throw new Fail(t(`Неизвестный параметр ${arg}`, `Unknown option ${arg}`));
     else pos.push(arg);
   }
   return { pos, opt };
 }
 
 function main() {
-  const [command, ...rest] = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  // Язык нужен ещё до разбора параметров: на нём пишутся ошибки.
+  const asked = argv[argv.indexOf('--lang') + 1];
+  const guessed = VENDORED ? detectLang(path.dirname(SELF_DIR)) : detectLang(path.join(process.cwd(), DIR));
+  LANG = (argv.includes('--lang') && LANGS.includes(asked) ? asked : guessed) ?? 'en';
+
+  const [command, ...rest] = argv;
   const { pos, opt } = parseArgs(rest);
   if (!command || command === 'help' || command === '-h' || command === '--help' || opt.help) {
-    console.log(HELP);
+    console.log(HELP());
     return;
   }
   if (command === 'init') return cmdInit(pos, opt);
 
-  const commands = { show: cmdShow, check: cmdCheck, log: cmdLog, list: cmdList, task: cmdTask };
-  if (!commands[command]) throw new Fail(`Неизвестная команда ${command}\n\n${HELP}`);
+  const commands = { show: cmdShow, check: cmdCheck, log: cmdLog, list: cmdList, task: cmdTask, todo: cmdTodo, mark: cmdMark };
+  if (!commands[command]) throw new Fail(`${t('Неизвестная команда', 'Unknown command')} ${command}\n\n${HELP()}`);
   setup(VENDORED ? path.dirname(SELF_DIR) : process.cwd(), opt.dir);
+  if (!opt.lang) LANG = detectLang(path.join(ROOT, DIR)) ?? LANG;
   commands[command](pos, opt);
 }
 

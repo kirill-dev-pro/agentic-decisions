@@ -5,7 +5,7 @@
     <key>CFBundleName</key>
     <string>Decisions</string>
     <key>CFBundleDisplayName</key>
-    <string>Решения</string>
+    <string>Decisions</string>
     <key>CFBundleIdentifier</key>
     <string>local.decisions.viewer</string>
     <key>CFBundleExecutable</key>
@@ -21,7 +21,12 @@
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>CFBundleDevelopmentRegion</key>
-    <string>ru</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>ru</string>
+    </array>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>NSHighResolutionCapable</key>
@@ -32,7 +37,7 @@
     <array>
         <dict>
             <key>CFBundleTypeName</key>
-            <string>Папка проекта</string>
+            <string>Project folder</string>
             <key>CFBundleTypeRole</key>
             <string>Viewer</string>
             <key>LSHandlerRank</key>

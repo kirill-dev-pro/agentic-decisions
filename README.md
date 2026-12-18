@@ -2,76 +2,90 @@
 
 # Agentic Decisions
 
-Журнал решений для работы с агентами. Агент, который пишет код, записывает каждый выбор, который человек не угадал бы из постановки задачи: что выбрано, вместо чего и на чём выбор основан. Владелец проекта читает журнал вместо диффа и сразу видит, какие решения агент принял сам, ничего не сравнивая и никого не спрашивая.
+A decision log for working with coding agents. While it writes code, the agent records every choice a person wouldn't have guessed from the task: what was chosen, instead of what, and what the choice is based on. The project owner reads the log instead of the diff and sees right away which decisions the agent made on its own, without comparing options or asking anyone.
 
-Название временное.
+The name is a working title.
 
-![Приложение для Mac: задача и три решения, которые агент принял сам](decisions-app/screenshot.png)
+![The Mac app: a task with one decision worth a look, one marked for redo, and one for the record](decisions-app/screenshot.png)
 
-## Как это устроено
+## How it works
 
-Журнал — папка `decisions/` в репозитории проекта, один markdown-файл на задачу. Запись выглядит так:
+The log is a `decisions/` folder in the project's repository, one markdown file per task. An entry looks like this:
 
 ```md
-## Очередь задач на SQLite, а не на Redis
-вместо: Redis
-основание: агент решил сам — SQLite уже был в проекте, Redis не сравнивал
+## Job queue on SQLite, not on Redis
+instead: Redis
+basis: agent's decision — SQLite was already in the project, didn't compare with Redis
 ```
 
-Основание бывает пяти типов:
+The basis has one of five types:
 
-| Тип | Что значит |
+| Type | Meaning |
 |---|---|
-| агент решил сам | агент выбрал, не сравнивая и не спрашивая. Эти записи стоит читать первыми |
-| проверено агентом | агент запустил другой вариант, и тот не подошёл |
-| внешнее ограничение | другой вариант невозможен: мешает код, документация или внешний сервис |
-| решено разработчиком | так сказал человек, с которым агент работал; в основании его слова |
-| решено командой | так решил кто-то ещё; в основании кто, когда и где это сказал |
+| agent's decision | the agent chose without comparing options or asking. Read these first |
+| tested by agent | the agent ran the other option, and it didn't work |
+| external constraint | the other option is impossible: existing code, documentation or an external service rules it out |
+| developer's decision | the person working with the agent said so; the basis quotes them |
+| team's decision | someone else decided; the basis says who said it, when and where |
 
-Правила для агента лежат в `decisions/README.md` проекта, а короткий блок в `AGENTS.md` и `CLAUDE.md` велит их прочитать. Агент дописывает запись в момент выбора и коммитит её вместе с кодом. Если выбирать было не из чего, он ничего не пишет.
+The agent's rules live in the project's `decisions/README.md`, and a short block in `AGENTS.md` and `CLAUDE.md` tells the agent to read them. The agent writes an entry at the moment of choice and commits it together with the code. If there was nothing to choose, it writes nothing.
 
-## Установка в проект
+## Marks: agree or redo
 
-Нужен Node 18 или новее, зависимостей нет.
+A person can answer any entry with a mark: **agree**, or **redo** with a comment saying what to change. A mark is a line under the entry, committed right away:
+
+```md
+mark: redo — Kirill, 2026-12-18: "keep reminders on disk"
+```
+
+At the start of each session the agent runs `node decisions/.tool/decisions.mjs todo`, which lists the decisions marked for redo that nothing has replaced yet. Before starting its task, the agent tells the person about them and asks what to do: redo now, postpone, or keep as is. Once the agent writes a new entry that supersedes the old one, the mark closes by itself.
+
+## Install into a project
+
+Requires Node 18 or later. No dependencies.
 
 ```sh
 git clone https://github.com/kirill-dev-pro/agentic-decisions
-node agentic-decisions/decisions-kit/decisions.mjs init /путь/к/проекту
+node agentic-decisions/decisions-kit/decisions.mjs init /path/to/project
 ```
 
-Команда положит в проект `decisions/README.md` с правилами, `decisions/EDITOR.md` с инструкцией для проверки записей и копию утилиты в `decisions/.tool/`, а в `AGENTS.md` и `CLAUDE.md` допишет блок со ссылкой на правила. Повторный запуск с `--force` обновит правила и утилиту, записи журнала он не трогает.
+This puts the rules into `decisions/README.md`, review instructions into `decisions/EDITOR.md` and a copy of the tool into `decisions/.tool/`, and adds a block pointing to the rules to `AGENTS.md` and `CLAUDE.md`. Running it again with `--force` updates the rules and the tool and leaves log entries alone.
 
-Дальше в проекте:
+Then, inside the project:
 
 ```sh
-node decisions/.tool/decisions.mjs show --open   # решения текущей ветки или последнего коммита
-node decisions/.tool/decisions.mjs log --open    # весь журнал
-node decisions/.tool/decisions.mjs check         # проверка формата записей
+node decisions/.tool/decisions.mjs show --open   # decisions on the current branch or in the last commit
+node decisions/.tool/decisions.mjs log --open    # the whole log
+node decisions/.tool/decisions.mjs check         # check the entry format
+node decisions/.tool/decisions.mjs todo          # decisions marked for redo
+node decisions/.tool/decisions.mjs mark decisions/2026-12-18-task.md:5 agree
 ```
 
-`check` заодно показывает изменения, за которыми часто стоит незаписанное решение: новые зависимости, схему данных, настройки окружения, деплой, удалённые файлы.
+`check` also lists changes that often hide an unrecorded decision: new dependencies, data schema changes, environment settings, deployment, deleted files.
 
-Перед слиянием можно открыть новую сессию агента и написать «Выполни decisions/EDITOR.md». Агент без контекста задачи вычеркнет лишние записи и допишет пропущенные.
+Before merging, you can open a new agent session and say "Follow decisions/EDITOR.md". An agent without the task's context strikes out unnecessary entries and adds missing ones.
 
-## Приложение для Mac
+## Mac app
 
-`decisions-app/` — приложение на SwiftUI. Оно показывает журналы нескольких проектов: задачи, ещё не слитые ветки и решения, разделённые на «Стоит посмотреть» и «Для сведения». Нужны macOS 13 и Xcode Command Line Tools.
+`decisions-app/` is a SwiftUI app that shows the logs of several projects: tasks, branches not merged yet, and decisions grouped into "Worth a look", "Waiting for the agent" and "For the record". Each entry has **Agree** and **Redo…** buttons. When a project's rules are older than the app's, the app offers to update them. Requires macOS 13 and the Xcode Command Line Tools.
 
 ```sh
 decisions-app/build.sh
 open decisions-app/dist/Decisions.app
 ```
 
-Утилита и шаблоны копируются внутрь приложения при сборке, поэтому журнал можно поставить в проект и из приложения.
+The tool and the rule templates are copied into the app at build time, so the app can also install the log into a new project.
 
-## Язык
+## Languages
 
-Правила, утилита и приложение пока только на русском. Журналы с английскими названиями типов утилита уже читает: `agent's decision`, `developer's decision`, `team's decision`, `tested by agent`, `external constraint`.
+English is the primary language, Russian is supported as the second one.
 
-## Журнал самого проекта
+- The app follows the system language; you can switch it in Settings.
+- The tool's messages follow the language of the project's rules, or `--lang en|ru`.
+- The rules are installed in English by default (`init --lang ru` for Russian; the app uses its interface language). A project keeps the language of its rules when they are updated.
 
-Проект ведёт свой журнал в [`decisions/`](decisions/).
+This project keeps its own log in [`decisions/`](decisions/), in Russian.
 
-## Лицензия
+## License
 
 [MIT](LICENSE)

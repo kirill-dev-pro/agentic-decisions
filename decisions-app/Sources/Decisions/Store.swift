@@ -47,6 +47,10 @@ final class AppStore: ObservableObject {
     /// Что человек уже открывал: проект → файл задачи → подпись её записей на тот момент.
     @Published private(set) var seen: [String: [String: String]] = AppStore.loadSeen()
     @Published private(set) var installing: Set<String> = []
+    /// Записи, на которые сейчас ставится отметка.
+    @Published private(set) var marking: Set<String> = []
+    /// Что сказать человеку после отметки: например, что она записана, но не закоммичена.
+    @Published var markNote: String?
     @Published private(set) var selection: Selection?
     @Published private(set) var detail: DetailState = .empty
     /// Почему не открылась папка, которой нет в списке проектов.
@@ -147,7 +151,7 @@ final class AppStore: ObservableObject {
     func open(_ path: String) {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
-            fail("Папка \(path) не найдена.")
+            fail(tr("Папка \(path) не найдена.", "Folder \(path) not found."))
             return
         }
         let folder = isDirectory.boolValue ? path : URL(fileURLWithPath: path).deletingLastPathComponent().path
@@ -217,8 +221,8 @@ final class AppStore: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Добавить"
-        panel.message = "Выбери папку проекта"
+        panel.prompt = tr("Добавить", "Add")
+        panel.message = tr("Выбери папку проекта", "Choose the project folder")
         if panel.runModal() == .OK, let url = panel.url {
             open(url.path)
         }
@@ -428,6 +432,41 @@ final class AppStore: ObservableObject {
         load(project)
     }
 
+    /// Обновляет правила и копию утилиты в проекте. Язык правил остаётся прежним.
+    func updateRules(_ project: String) {
+        guard !installing.contains(project) else { return }
+        installing.insert(project)
+        Task.detached(priority: .userInitiated) {
+            let result = Result { try Tool.kit(["init", project, "--force"], cwd: project) }
+            await self.finishInstall(project, result)
+        }
+    }
+
+    // MARK: отметки
+
+    /// Ставит отметку под записью открытой задачи. Утилита сама коммитит её, если файл задачи чистый.
+    func mark(_ record: Record, _ type: String, comment: String = "") {
+        guard let project = selection?.project, !marking.contains(record.id) else { return }
+        marking.insert(record.id)
+        var arguments = ["mark", record.file, type, "--heading", record.heading, "--json"]
+        if !comment.isEmpty { arguments += ["--comment", comment] }
+        Task.detached(priority: .userInitiated) {
+            let result = Result { try Tool.json(MarkResult.self, arguments, cwd: project) }
+            await self.finishMark(record.id, project, result)
+        }
+    }
+
+    private func finishMark(_ id: String, _ project: String, _ result: Result<MarkResult, Error>) {
+        marking.remove(id)
+        switch result {
+        case .failure(let error):
+            markNote = error.localizedDescription
+        case .success(let answer):
+            if answer.written, !answer.committed, let note = answer.note { markNote = note }
+        }
+        load(project)
+    }
+
     // MARK: что уже прочитано
 
     /// Журнал проекта видим впервые: всё закоммиченное считаем прочитанным, иначе старый журнал
@@ -514,7 +553,10 @@ final class AppStore: ObservableObject {
 private struct Missing: LocalizedError {
     let path: String
     var errorDescription: String? {
-        "Папка \(path) не найдена. Возможно, её переместили или удалили. Убрать проект из списка можно правым щелчком по нему."
+        tr(
+            "Папка \(path) не найдена. Возможно, её переместили или удалили. Убрать проект из списка можно правым щелчком по нему.",
+            "Folder \(path) not found. It may have been moved or deleted. You can remove the project from the list with a right click."
+        )
     }
 }
 

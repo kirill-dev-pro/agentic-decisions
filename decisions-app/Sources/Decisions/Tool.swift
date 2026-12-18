@@ -77,12 +77,19 @@ enum Tool {
     @discardableResult
     static func kit(_ arguments: [String], cwd: String) throws -> Data {
         guard let node else {
-            throw ToolFailure(message: "Не нашёл Node.js. Приложению он нужен, чтобы читать журнал решений. Установи Node 18 или новее и открой проект заново.")
+            throw ToolFailure(message: tr(
+                "Не нашёл Node.js. Приложению он нужен, чтобы читать журнал решений. Установи Node 18 или новее и открой проект заново.",
+                "Node.js was not found. The app needs it to read the decision log. Install Node 18 or later and open the project again."
+            ))
         }
-        let result = try run(node, [script] + arguments, cwd: cwd)
+        // Сообщения утилиты приходят на языке интерфейса. Язык правил в проекте от этого не меняется.
+        let result = try run(node, [script] + arguments + ["--lang", Lang.current.rawValue], cwd: cwd)
         guard result.status == 0 else {
             let text = result.errors.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw ToolFailure(message: text.isEmpty ? "Команда \(arguments.first ?? "") завершилась с кодом \(result.status)" : text)
+            let command = arguments.first ?? ""
+            throw ToolFailure(message: text.isEmpty
+                ? tr("Команда \(command) завершилась с кодом \(result.status)", "Command \(command) exited with code \(result.status)")
+                : text)
         }
         return result.output
     }
@@ -92,7 +99,8 @@ enum Tool {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            throw ToolFailure(message: "Не смог разобрать ответ команды \(arguments.first ?? ""): \(error)")
+            let command = arguments.first ?? ""
+            throw ToolFailure(message: tr("Не смог разобрать ответ команды \(command): \(error)", "Could not read the output of \(command): \(error)"))
         }
     }
 }

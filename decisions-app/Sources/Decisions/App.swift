@@ -25,9 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct DecisionsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = AppStore()
+    /// Читаем настройку здесь, чтобы меню и заголовок окна сменили язык вместе с остальным.
+    @AppStorage(Lang.key) private var language = Lang.systemChoice
 
     var body: some Scene {
-        Window("Решения", id: "main") {
+        Window(tr("Решения", "Decisions"), id: "main") {
             ContentView()
                 .environmentObject(store)
                 .frame(minWidth: 820, minHeight: 520)
@@ -36,13 +38,41 @@ struct DecisionsApp: App {
         .defaultSize(width: 1120, height: 780)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Добавить проект…") { store.chooseFolder() }
+                Button(tr("Добавить проект…", "Add Project…")) { store.chooseFolder() }
                     .keyboardShortcut("o")
             }
             CommandGroup(after: .sidebar) {
-                Button("Обновить") { store.refresh() }
+                Button(tr("Обновить", "Refresh")) { store.refresh() }
                     .keyboardShortcut("r")
             }
         }
+
+        Settings {
+            SettingsView()
+        }
+    }
+}
+
+struct SettingsView: View {
+    @AppStorage(Lang.key) private var language = Lang.systemChoice
+
+    var body: some View {
+        Form {
+            Picker(tr("Язык интерфейса", "Interface language"), selection: $language) {
+                Text(tr("Как в системе", "System")).tag(Lang.systemChoice)
+                Text("English").tag(Lang.en.rawValue)
+                Text("Русский").tag(Lang.ru.rawValue)
+            }
+            Text(tr(
+                "Меню приложения сменят язык после перезапуска. Правила для агентов в уже подключённых проектах остаются на своём языке.",
+                "The app menus switch language after a restart. Agent rules in projects you've already set up keep their language."
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(width: 420)
+        .onChange(of: language) { Lang.apply(choice: $0) }
     }
 }
