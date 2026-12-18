@@ -149,11 +149,11 @@ const STATEMENT_KEYS = new Set(['постановка', 'задача', 'task'])
 // Первым в aliases стоит название, которым тип пишут сейчас. Дальше английское и прежние:
 // старые журналы и журналы на английском читаются так же.
 const BASIS_TYPES = [
-  { id: 'default', label: 'агент решил сам', aliases: ['агент решил сам', 'решил сам', "agent's call", 'agent decided', 'по умолчанию', 'default'] },
+  { id: 'default', label: 'агент решил сам', aliases: ['агент решил сам', 'решил сам', "agent's decision", 'agent decision', 'decided by agent', 'по умолчанию', 'default'] },
   { id: 'tried', label: 'проверено агентом', aliases: ['проверено агентом', 'протестировано агентом', 'tested by agent', 'verified by agent', 'пробовал', 'tried'] },
   { id: 'constraint', label: 'внешнее ограничение', aliases: ['внешнее ограничение', 'внешние ограничения', 'external constraint', 'ограничение', 'constraint'] },
-  { id: 'team', label: 'решено командой', aliases: ['решено командой', 'решила команда', "team's call", 'team decision', 'decided by team'] },
-  { id: 'developer', label: 'решено разработчиком', aliases: ['решено разработчиком', 'решил разработчик', "developer's call", 'developer decision', 'decided by developer'] },
+  { id: 'team', label: 'решено командой', aliases: ['решено командой', 'решила команда', "team's decision", 'team decision', 'decided by team'] },
+  { id: 'developer', label: 'решено разработчиком', aliases: ['решено разработчиком', 'решил разработчик', "developer's decision", 'developer decision', 'decided by developer'] },
   // Прежние правила не различали, кто решил: разработчик или команда. Угадывать не берёмся.
   { id: 'human', label: 'решено человеком', aliases: ['сказал человек', 'сказал пользователь', 'human said', 'user said'] },
 ];
