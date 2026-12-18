@@ -7,7 +7,7 @@
 - `decisions/` — журнал самого проекта. `decisions/.tool/decisions.mjs` здесь не копия, а ссылка на `decisions-kit/decisions.mjs`.
 - `demo/` — учебный проект со своей историей git, в репозиторий не входит.
 
-После правки `decisions-kit/templates/` обнови правила самого проекта: `node decisions-kit/decisions.mjs init . --force`. Если поменялись правила или команды, на которые они ссылаются, увеличь `VERSION` в `decisions.mjs`: по нему приложение предлагает обновить правила в подключённых проектах.
+После правки `decisions-kit/templates/` обнови правила самого проекта: `node decisions-kit/decisions.mjs init . --force`. Если поменялись правила или команды, на которые они ссылаются, увеличь `VERSION` в `decisions.mjs` и допиши в `CHANGES` строку о том, что нового: по версии приложение находит проекты со старыми инструкциями и показывает эту строку рядом с кнопкой обновления.
 
 <!-- decisions:begin -->
 ## Decision log

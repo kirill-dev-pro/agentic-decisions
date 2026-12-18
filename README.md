@@ -49,7 +49,7 @@ git clone https://github.com/kirill-dev-pro/agentic-decisions
 node agentic-decisions/decisions-kit/decisions.mjs init /path/to/project
 ```
 
-This puts the rules into `decisions/README.md`, review instructions into `decisions/EDITOR.md`, the log language into `decisions/config.json` and a copy of the tool into `decisions/.tool/`, and adds a block pointing to the rules to `AGENTS.md` and `CLAUDE.md`. Add `--journal ru` to keep the log in Russian. Running it again with `--force` updates the rules and the tool and leaves log entries alone.
+This puts the rules into `decisions/README.md`, review instructions into `decisions/EDITOR.md`, the log language into `decisions/config.json` and a copy of the tool into `decisions/.tool/`, and adds a block pointing to the rules to `AGENTS.md` and `CLAUDE.md`. Add `--journal ru` to keep the log in Russian. Running it again with `--force` updates the rules and the tool and leaves log entries alone. With `--commit-rules` the change is committed on its own, without touching other uncommitted work.
 
 Then, inside the project:
 
@@ -67,7 +67,9 @@ Before merging, you can open a new agent session and say "Follow decisions/EDITO
 
 ## Mac app
 
-`decisions-app/` is a SwiftUI app that shows the logs of several projects: tasks, branches not merged yet, and decisions grouped into "Worth a look", "Waiting for the agent" and "For the record". Each entry has **Agree** and **Redo…** buttons. When a project's rules are older than the app's, the app offers to update them. Requires macOS 13 and the Xcode Command Line Tools.
+`decisions-app/` is a SwiftUI app that shows the logs of several projects: tasks, branches not merged yet, and decisions grouped into "Worth a look", "Waiting for the agent" and "For the record". Each entry has **Agree** and **Redo…** buttons. Requires macOS 13 and the Xcode Command Line Tools.
+
+Each project has its own page in Settings (⌘,): the log language, the state of the agent instructions, and the files the rules block lives in. A new version of the app can bring new agent instructions. Projects that still have the old ones get a badge in the sidebar and a banner listing what's new, with an **Update** button. Installing the log, updating the instructions and changing the log language are committed right away, in a separate commit that holds only the log rules and the rules block; other uncommitted changes in the project are left alone.
 
 ```sh
 decisions-app/build.sh
@@ -81,7 +83,7 @@ The tool and the rule templates are copied into the app at build time, so the ap
 English is the primary language, Russian is supported as the second one.
 
 - **Agent rules are always in English.** They are the same for every project, whatever language people speak.
-- **The log language is a project setting.** It is the language the agent writes entries in and people put marks in. It is stored in `decisions/config.json`, set on install (`init --journal ru`, English by default; the app uses its interface language) and kept when the rules are updated. The rules get a "Language of the log" section with the field and type names in that language. In the app, right-click a project to change it.
+- **The log language is a project setting.** It is the language the agent writes entries in and people put marks in. It is stored in `decisions/config.json`, set on install (`init --journal ru`, English by default; the app uses its interface language) and kept when the rules are updated. The rules get a "Language of the log" section with the field and type names in that language. In the app, change it in the project's settings.
 - **The app follows the system language**, and you can switch it in Settings. The tool's messages follow the log language, or `--lang en|ru`.
 
 This project keeps its own log in [`decisions/`](decisions/), in Russian.

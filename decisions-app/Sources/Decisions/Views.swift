@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.openWindow) private var openWindow
 
     private var branch: String? {
         store.selection.flatMap { store.listing($0.project)?.branch }
@@ -38,14 +39,18 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             store.refresh()
         }
+        .onAppear {
+            // Служебный запуск для снимка окна настроек: --settings.
+            if CommandLine.arguments.contains("--settings") { openWindow(id: SettingsView.windowID) }
+        }
         .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: openDropped)
         .alert(
-            tr("Отметка", "Mark"),
-            isPresented: Binding(get: { store.markNote != nil }, set: { if !$0 { store.markNote = nil } })
+            store.notice?.title ?? "",
+            isPresented: Binding(get: { store.notice != nil }, set: { if !$0 { store.notice = nil } })
         ) {
             Button("OK") {}
         } message: {
-            Text(store.markNote ?? "")
+            Text(store.notice?.message ?? "")
         }
     }
 
@@ -103,6 +108,7 @@ struct Sidebar: View {
 
 struct ProjectRow: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.openWindow) private var openWindow
     let project: String
 
     private var isExpanded: Bool { store.expanded.contains(project) }
@@ -127,6 +133,13 @@ struct ProjectRow: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
+            if store.listing(project)?.rulesOutdated == true {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .help(tr("Инструкции для агента устарели: обновить можно в настройках проекта",
+                             "Agent instructions are out of date: update them in the project settings"))
+            }
             Spacer(minLength: 4)
             if fresh > 0 {
                 Text("\(fresh)")
@@ -145,16 +158,9 @@ struct ProjectRow: View {
             Button(tr("Показать в Finder", "Show in Finder")) {
                 NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: project)
             }
-            if let current = store.listing(project)?.journalLanguage {
-                // Язык, на котором агенты пишут записи. Правила для агента всегда на английском.
-                Menu(tr("Язык журнала", "Log Language")) {
-                    ForEach([Lang.en, Lang.ru], id: \.self) { language in
-                        Toggle(
-                            language == .en ? "English" : "Русский",
-                            isOn: Binding(get: { current == language.rawValue }, set: { if $0 { store.setJournalLanguage(project, language) } })
-                        )
-                    }
-                }
+            Button(tr("Настройки проекта…", "Project Settings…")) {
+                store.showSettings(for: project)
+                openWindow(id: SettingsView.windowID)
             }
             Divider()
             Button(tr("Убрать из списка", "Remove from List")) { store.remove(project) }
@@ -466,29 +472,42 @@ enum Review {
     }
 }
 
-/// Копия утилиты в проекте старая: агенты там не запускают todo и не узнают об отметках.
+/// Инструкции для агента в проекте старее тех, что принесло приложение.
 struct RulesBanner: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.openWindow) private var openWindow
     let project: String
 
+    private var changes: [String] { store.listing(project)?.rulesChanges ?? [] }
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "exclamationmark.arrow.circlepath")
-                .foregroundStyle(.orange)
-            Text(tr(
-                "Правила журнала в этом проекте устарели: агенты не увидят отметок «переделать».",
-                "The log rules in this project are out of date: agents won't see redo marks."
-            ))
-            .font(.system(size: 12))
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Button(tr("Обновить правила", "Update rules")) { store.updateRules(project) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .foregroundStyle(.orange)
+                Text(tr("Приложение принесло новые инструкции для агента", "The app has new instructions for the agent"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer(minLength: 8)
+                Button(tr("Настройки…", "Settings…")) {
+                    store.showSettings(for: project)
+                    openWindow(id: SettingsView.windowID)
+                }
                 .controlSize(.small)
-                .disabled(store.installing.contains(project))
-                .help(tr(
-                    "Перезапишет правила и копию утилиты в папке журнала. Записи не меняются, изменения не коммитятся.",
-                    "Overwrites the rules and the tool copy in the log folder. Entries stay as they are; nothing is committed."
-                ))
+                Button(tr("Обновить", "Update")) { store.updateRules(project) }
+                    .controlSize(.small)
+                    .disabled(store.installing.contains(project))
+                    .help(tr(
+                        "Перепишет правила и копию утилиты в папке журнала и закоммитит их отдельным коммитом. Записи не меняются.",
+                        "Rewrites the rules and the tool copy in the log folder and commits them separately. Entries stay as they are."
+                    ))
+            }
+            ForEach(changes, id: \.self) { change in
+                Text("• \(change)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 26)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -1027,6 +1046,7 @@ struct InstallView: View {
     @EnvironmentObject private var store: AppStore
     let project: String
     let listing: Listing
+    @State private var language = Lang.current
 
     var body: some View {
         VStack(spacing: 14) {
@@ -1037,13 +1057,19 @@ struct InstallView: View {
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
             Text(tr(
-                "Установка создаст папку decisions с правилами для агентов и допишет короткий блок в AGENTS.md и CLAUDE.md. Остальные файлы проекта не меняются. Решения агенты будут записывать на русском, как интерфейс; язык журнала можно поменять правым щелчком по проекту.",
-                "Installing creates a decisions folder with rules for agents and adds a short block to AGENTS.md and CLAUDE.md. No other project files change. Agents will write decisions in English, like the interface; you can change the log language with a right click on the project."
+                "Установка создаст папку decisions с правилами для агентов, допишет короткий блок в AGENTS.md и CLAUDE.md и закоммитит это отдельным коммитом. Остальные файлы проекта не меняются.",
+                "Installing creates a decisions folder with rules for agents, adds a short block to AGENTS.md and CLAUDE.md, and commits that in a separate commit. No other project files change."
             ))
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: 460)
-            Button(tr("Установить журнал решений", "Install the decision log")) { store.installJournal(project) }
+            Picker(tr("Агенты пишут решения на языке:", "Agents write decisions in:"), selection: $language) {
+                Text("English").tag(Lang.en)
+                Text("Русский").tag(Lang.ru)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            Button(tr("Установить журнал решений", "Install the decision log")) { store.installJournal(project, language: language) }
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .disabled(store.installing.contains(project))

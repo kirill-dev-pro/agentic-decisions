@@ -13,6 +13,21 @@ import { fileURLToPath } from 'node:url';
 // По нему приложение понимает, что копия утилиты в проекте устарела.
 const VERSION = 3;
 
+// Что нового в инструкциях для агента по версиям. Приложение показывает это у устаревших проектов,
+// поэтому при каждом повышении VERSION сюда дописывается строка.
+const CHANGES = [
+  {
+    version: 2,
+    ru: 'Отметки «согласен» и «переделать»: в начале сессии агент проверяет их командой todo.',
+    en: 'Agree and redo marks: at the start of a session the agent checks them with the todo command.',
+  },
+  {
+    version: 3,
+    ru: 'Правила для агента на английском, а язык записей задаётся в config.json журнала.',
+    en: 'Agent rules are in English; the language of entries is set in the log’s config.json.',
+  },
+];
+
 const SELF = fs.realpathSync(fileURLToPath(import.meta.url));
 const SELF_DIR = path.dirname(SELF);
 // Копия, которую init кладёт в проект, лежит в <журнал>/.tool/.
@@ -1113,6 +1128,12 @@ function buildListing() {
     initialized,
     // Копия утилиты в проекте старее этой: правила не знают о новых командах, например об отметках.
     rulesOutdated: initialized && rulesVersion() < VERSION,
+    rulesVersion: initialized ? rulesVersion() : null,
+    kitVersion: VERSION,
+    // Что изменится в инструкциях, если их обновить.
+    rulesChanges: initialized ? CHANGES.filter((c) => c.version > rulesVersion()).map((c) => c[LANG]) : [],
+    // Файлы агентов, в которые вписан блок правил.
+    agentFiles: AGENT_FILES.filter((f) => /<!-- decisions:begin -->/.test(readText(path.join(ROOT, f)))),
     // На каком языке в проекте пишутся записи.
     journalLanguage: initialized ? detectLang(path.join(ROOT, DIR)) ?? 'en' : null,
     branch,
@@ -1123,13 +1144,24 @@ function buildListing() {
   };
 }
 
+const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md', '.claude/CLAUDE.md'];
+
+function readText(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
 // Версия копии утилиты в проекте. Ищем строку, а не сравниваем файлы целиком:
 // форматтер проекта может переписать копию по-своему.
 function rulesVersion() {
   const copy = path.join(ROOT, DIR, '.tool', 'decisions.mjs');
   try {
     if (fs.realpathSync(copy) === SELF) return VERSION;
-    return Number(/\bconst VERSION\s*=\s*(\d+)/.exec(fs.readFileSync(copy, 'utf8'))?.[1] ?? 0);
+    // Копии без номера появились до того, как версии начали считать: это первая версия.
+    return Number(/\bconst VERSION\s*=\s*(\d+)/.exec(fs.readFileSync(copy, 'utf8'))?.[1] ?? 1);
   } catch {
     return 0;
   }
@@ -1582,6 +1614,55 @@ function upsertBlock(file, block) {
   return existing ? t('дополнен', 'updated') : t('создан', 'created');
 }
 
+// Коммитит правила журнала и блок правил в файлах агентов, и больше ничего. Идёт через временный индекс:
+// чужие незакоммиченные правки в тех же файлах в коммит не попадают и остаются в рабочей копии.
+// Хуки проекта не запускаются: они форматируют код, а lint-staged на время коммита прячет
+// незакоммиченную работу, которая может принадлежать агенту, работающему в проекте прямо сейчас.
+function commitRules(message, agentFiles) {
+  const tmp = path.join(os.tmpdir(), `decisions-commit-${process.pid}-${Date.now()}`);
+  const env = { GIT_INDEX_FILE: tmp };
+  const head = git(['rev-parse', '--verify', '-q', 'HEAD'], { allowFail: true })?.trim() ?? null;
+  const pattern = /<!-- decisions:begin -->[\s\S]*?<!-- decisions:end -->/;
+  try {
+    git(head ? ['read-tree', 'HEAD'] : ['read-tree', '--empty'], { env });
+    const rules = ['README.md', 'EDITOR.md', 'config.json', '.tool/decisions.mjs']
+      .map((f) => `${DIR}/${f}`)
+      .filter((f) => fs.existsSync(path.join(ROOT, f)));
+    git(['add', '--', ...rules], { env });
+    const paths = [...rules];
+
+    for (const file of agentFiles) {
+      const block = readText(path.join(ROOT, file)).match(pattern)?.[0];
+      if (!block) continue;
+      const base = head ? (git(['show', `HEAD:${file}`], { allowFail: true }) ?? '') : '';
+      const mode = (head && git(['ls-tree', 'HEAD', '--', file], { allowFail: true })?.split(' ')[0]) || '100644';
+      const next = pattern.test(base)
+        ? base.replace(pattern, () => block)
+        : base.trim()
+          ? `${base.trimEnd()}\n\n${block}\n`
+          : `${block}\n`;
+      if (next === base) continue;
+      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: ROOT, input: next, encoding: 'utf8' }).trim();
+      git(['update-index', '--add', '--cacheinfo', `${mode},${blob},${file}`], { env });
+      paths.push(file);
+    }
+
+    if (!git(['diff', '--cached', '--name-only', head ?? EMPTY_TREE], { env }).trim()) {
+      return { committed: false, commit: null, note: null };
+    }
+    git(['commit', '-q', '--no-verify', '-m', message], { env });
+    // Обычный индекс для этих путей приводим к новому HEAD. Рабочая копия не меняется.
+    git(['reset', '-q', '--', ...paths]);
+    return { committed: true, commit: short('HEAD'), note: null };
+  } catch (err) {
+    if (!(err instanceof Fail)) throw err;
+    const detail = err.message.split('\n').slice(1).join(' ').trim() || err.message;
+    return { committed: false, commit: null, note: t(`Файлы обновлены, но не закоммичены: ${detail}`, `Files updated but not committed: ${detail}`) };
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
 function cmdInit(pos, opt) {
   if (VENDORED) throw new Fail(t('init запускается из набора, а не из копии внутри проекта', 'Run init from the kit, not from the copy inside a project'));
   setup(path.resolve(pos[0] ?? '.'), opt.dir);
@@ -1601,6 +1682,7 @@ function cmdInit(pos, opt) {
   fs.mkdirSync(path.join(journal, '.tool'), { recursive: true });
 
   const log = [];
+  const before = { installed: fs.existsSync(path.join(journal, 'README.md')), version: rulesVersion(), language: detectLang(journal) };
   const config = readConfig(journal);
   // Смена языка переписывает правила и без --force: иначе раздел о языке в них устареет.
   const rewrite = opt.force || (opt.journal && detectLang(journal) && opt.journal !== detectLang(journal));
@@ -1627,9 +1709,30 @@ function cmdInit(pos, opt) {
   }
 
   const block = template('agents-block.md').trim();
-  const known = ['AGENTS.md', 'CLAUDE.md', '.claude/CLAUDE.md'].filter((f) => fs.existsSync(path.join(ROOT, f)));
-  for (const file of known.length ? known : ['AGENTS.md', 'CLAUDE.md']) {
+  const known = AGENT_FILES.filter((f) => fs.existsSync(path.join(ROOT, f)));
+  const agentFiles = known.length ? known : ['AGENTS.md', 'CLAUDE.md'];
+  for (const file of agentFiles) {
     log.push(`${file}: ${upsertBlock(file, block)}`);
+  }
+
+  let result = { committed: false, commit: null, note: null };
+  if (opt.commitRules) {
+    const ru = journalLanguage === 'ru';
+    const message = !before.installed
+      ? ru ? 'Журнал решений: установка' : 'Decision log: install'
+      : before.language && before.language !== journalLanguage
+        ? ru ? `Журнал решений: записи на языке «${LANGUAGE_NAMES_RU[journalLanguage]}»` : `Decision log: entries in ${LANGUAGE_NAMES[journalLanguage]}`
+        : ru ? `Журнал решений: инструкции для агента, версия ${VERSION}` : `Decision log: agent instructions, version ${VERSION}`;
+    result = commitRules(message, agentFiles);
+    log.push(
+      result.committed
+        ? t(`коммит ${result.commit}: ${message}`, `commit ${result.commit}: ${message}`)
+        : (result.note ?? t('коммитить нечего: всё уже в истории', 'nothing to commit: it is all in history already')),
+    );
+  }
+  if (opt.json) {
+    console.log(JSON.stringify({ ...result, language: journalLanguage, version: VERSION }));
+    return;
   }
 
   const run = `node ${DIR}/.tool/decisions.mjs`;
@@ -1657,9 +1760,10 @@ const HELP = () =>
   t(
     `Журнал решений
 
-  init [путь] [--dir имя] [--force] [--journal en|ru]
+  init [путь] [--dir имя] [--force] [--journal en|ru] [--commit-rules]
                                       установить журнал в проект (запускается из набора);
-                                      --journal задаёт язык, на котором пишутся записи
+                                      --journal задаёт язык, на котором пишутся записи,
+                                      --commit-rules коммитит правила отдельным коммитом
   show [база | A..B] [--html [файл]] [--open]
                                       дельта решений: новые записи, изменения без записи, замечания
   check [база | A..B]                 то же самое, но с кодом возврата 1 при ошибках формата
@@ -1679,9 +1783,10 @@ show, log и todo с --json печатают JSON; show --commit <коммит> 
 копией, включая незакоммиченные и новые файлы.`,
     `Decision log
 
-  init [path] [--dir name] [--force] [--journal en|ru]
+  init [path] [--dir name] [--force] [--journal en|ru] [--commit-rules]
                                       install the log into a project (run from the kit);
-                                      --journal sets the language entries are written in
+                                      --journal sets the language entries are written in,
+                                      --commit-rules commits the rules in a separate commit
   show [base | A..B] [--html [file]] [--open]
                                       decision delta: new entries, changes without an entry, issues
   check [base | A..B]                 the same, with exit code 1 on format errors
@@ -1711,6 +1816,7 @@ function parseArgs(argv) {
     else if (arg === '--force') opt.force = true;
     else if (arg === '--json') opt.json = true;
     else if (arg === '--commit') opt.commit = argv[++i];
+    else if (arg === '--commit-rules') opt.commitRules = true;
     else if (arg === '--dir') opt.dir = argv[++i];
     else if (arg === '--heading') opt.heading = argv[++i];
     else if (arg === '--comment') opt.comment = argv[++i] ?? '';

@@ -17,6 +17,27 @@ struct Listing: Decodable, Sendable {
     let rulesOutdated: Bool?
     /// На каком языке в проекте пишутся записи: "en" или "ru". У проекта без журнала nil.
     let journalLanguage: String?
+    /// Версия инструкций для агента в проекте и в приложении.
+    let rulesVersion: Int?
+    let kitVersion: Int?
+    /// Что изменится в инструкциях, если их обновить.
+    let rulesChanges: [String]?
+    /// Файлы агентов, в которые вписан блок правил.
+    let agentFiles: [String]?
+}
+
+/// Ответ init --json: закоммитилось ли обновление правил.
+struct InitResult: Decodable, Sendable {
+    let committed: Bool
+    let commit: String?
+    let note: String?
+}
+
+/// Сообщение после действия, которое прошло не совсем так, как ждали.
+struct Notice: Identifiable, Sendable {
+    let id = UUID()
+    let title: String
+    let message: String
 }
 
 struct TaskItem: Decodable, Identifiable, Hashable, Sendable {

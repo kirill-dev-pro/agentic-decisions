@@ -49,8 +49,10 @@ final class AppStore: ObservableObject {
     @Published private(set) var installing: Set<String> = []
     /// Записи, на которые сейчас ставится отметка.
     @Published private(set) var marking: Set<String> = []
-    /// Что сказать человеку после отметки: например, что она записана, но не закоммичена.
-    @Published var markNote: String?
+    /// Что сказать человеку после действия: например, что отметка записана, но не закоммичена.
+    @Published var notice: Notice?
+    /// Что открыто в окне настроек: путь проекта или SettingsView.generalID.
+    @Published var settingsItem: String?
     @Published private(set) var selection: Selection?
     @Published private(set) var detail: DetailState = .empty
     /// Почему не открылась папка, которой нет в списке проектов.
@@ -409,47 +411,59 @@ final class AppStore: ObservableObject {
         takeSnapshotIfAsked()
     }
 
-    // MARK: установка журнала в проект
+    // MARK: журнал и инструкции в проекте
 
-    func installJournal(_ project: String) {
+    /// Проекты, где инструкции для агента старее тех, что принесло приложение.
+    var outdatedProjects: [String] {
+        projects.filter { listing($0)?.rulesOutdated == true }
+    }
+
+    /// Ставит журнал в проект. Записи будут на выбранном языке, по умолчанию на языке интерфейса.
+    func installJournal(_ project: String, language: Lang = Lang.current) {
+        runInit(project, ["--journal", language.rawValue])
+    }
+
+    /// Обновляет инструкции для агента и копию утилиты. Язык журнала остаётся прежним.
+    func updateRules(_ project: String) {
+        runInit(project, ["--force"])
+    }
+
+    func updateAllRules() {
+        outdatedProjects.forEach(updateRules)
+    }
+
+    /// Меняет язык, на котором агенты пишут журнал. Старые записи остаются на прежнем языке.
+    func setJournalLanguage(_ project: String, _ language: Lang) {
+        guard listing(project)?.journalLanguage != language.rawValue else { return }
+        runInit(project, ["--journal", language.rawValue])
+    }
+
+    /// Установка, обновление и смена языка сразу коммитятся: только правила журнала и блок в файлах агентов.
+    private func runInit(_ project: String, _ options: [String]) {
         guard !installing.contains(project) else { return }
         installing.insert(project)
+        let arguments = ["init", project, "--commit-rules", "--json"] + options
         Task.detached(priority: .userInitiated) {
-            let result = Result { try Tool.kit(["init", project], cwd: project) }
-            await self.finishInstall(project, result)
+            let result = Result { try Tool.json(InitResult.self, arguments, cwd: project) }
+            await self.finishInit(project, result)
         }
     }
 
-    private func finishInstall(_ project: String, _ result: Result<Data, Error>) {
+    private func finishInit(_ project: String, _ result: Result<InitResult, Error>) {
         installing.remove(project)
         guard projects.contains(project) else { return }
-        if case .failure(let error) = result {
-            listGenerations[project, default: 0] += 1
-            states[project] = .failed(error.localizedDescription)
-            settle(project)
-            return
+        switch result {
+        case .failure(let error):
+            notice = Notice(title: tr("Не получилось обновить журнал", "Couldn't update the log"), message: error.localizedDescription)
+        case .success(let answer):
+            if let note = answer.note { notice = Notice(title: displayName(project), message: note) }
         }
         load(project)
     }
 
-    /// Обновляет правила и копию утилиты в проекте. Язык правил остаётся прежним.
-    func updateRules(_ project: String) {
-        guard !installing.contains(project) else { return }
-        installing.insert(project)
-        Task.detached(priority: .userInitiated) {
-            let result = Result { try Tool.kit(["init", project, "--force"], cwd: project) }
-            await self.finishInstall(project, result)
-        }
-    }
-
-    /// Меняет язык, на котором агенты пишут журнал проекта. Правила переписываются, записи остаются как есть.
-    func setJournalLanguage(_ project: String, _ language: Lang) {
-        guard !installing.contains(project) else { return }
-        installing.insert(project)
-        Task.detached(priority: .userInitiated) {
-            let result = Result { try Tool.kit(["init", project, "--journal", language.rawValue], cwd: project) }
-            await self.finishInstall(project, result)
-        }
+    /// Открывает в окне настроек нужный проект.
+    func showSettings(for project: String?) {
+        if let project { settingsItem = project }
     }
 
     // MARK: отметки
@@ -470,9 +484,9 @@ final class AppStore: ObservableObject {
         marking.remove(id)
         switch result {
         case .failure(let error):
-            markNote = error.localizedDescription
+            notice = Notice(title: tr("Отметка", "Mark"), message: error.localizedDescription)
         case .success(let answer):
-            if answer.written, !answer.committed, let note = answer.note { markNote = note }
+            if answer.written, !answer.committed, let note = answer.note { notice = Notice(title: tr("Отметка", "Mark"), message: note) }
         }
         load(project)
     }
@@ -587,7 +601,10 @@ enum Snapshot {
     }
 
     static func capture(to path: String) {
-        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
+        // С --settings снимаем окно настроек, иначе главное.
+        let wanted = CommandLine.arguments.contains("--settings") ? SettingsView.windowID : nil
+        let visible = NSApp.windows.filter { $0.isVisible && $0.contentView != nil }
+        guard let window = visible.first(where: { wanted != nil && $0.identifier?.rawValue.contains(wanted!) == true }) ?? visible.first,
               let content = window.contentView else { return }
         let view = content.superview ?? content
         let scale = window.backingScaleFactor
