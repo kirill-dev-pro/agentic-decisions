@@ -1,0 +1,8 @@
+# Сборка приложения
+decisions-app/.build/
+decisions-app/dist/
+
+# Учебный проект со своей историей git: на нём проверяются страницы веток
+/demo/
+
+.DS_Store

@@ -1,0 +1,918 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: окно
+
+struct ContentView: View {
+    @EnvironmentObject private var store: AppStore
+
+    private var branch: String? {
+        store.selection.flatMap { store.listing($0.project)?.branch }
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 240, ideal: 320, max: 480)
+        } detail: {
+            DetailView()
+        }
+        .navigationTitle(store.selection.map { store.displayName($0.project) } ?? "Решения")
+        .navigationSubtitle(branch.map { "ветка \($0)" } ?? "")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    store.refresh()
+                } label: {
+                    Label("Обновить", systemImage: "arrow.clockwise")
+                }
+                .help("Обновить (⌘R)")
+                .disabled(store.projects.isEmpty)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            store.refresh()
+        }
+        .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: openDropped)
+    }
+
+    private func openDropped(_ providers: [NSItemProvider]) -> Bool {
+        guard let provider = providers.first else { return false }
+        let store = store
+        _ = provider.loadObject(ofClass: URL.self) { url, _ in
+            guard let url else { return }
+            Task { @MainActor in store.open(url.path) }
+        }
+        return true
+    }
+}
+
+// MARK: боковое меню
+
+/// Проекты раскрываются, под каждым лежат его пункты.
+struct Sidebar: View {
+    @EnvironmentObject private var store: AppStore
+
+    var body: some View {
+        List(selection: Binding(get: { store.selection }, set: { store.select($0) })) {
+            Section("Проекты") {
+                ForEach(store.projects, id: \.self) { project in
+                    DisclosureGroup(
+                        isExpanded: Binding(
+                            get: { store.expanded.contains(project) },
+                            set: { store.setExpanded(project, $0) }
+                        )
+                    ) {
+                        ProjectItems(project: project)
+                    } label: {
+                        ProjectRow(project: project)
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button {
+                store.chooseFolder()
+            } label: {
+                Label("Добавить проект", systemImage: "plus.circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .help("Добавить проект (⌘O)")
+        }
+    }
+}
+
+struct ProjectRow: View {
+    @EnvironmentObject private var store: AppStore
+    let project: String
+
+    private var isExpanded: Bool { store.expanded.contains(project) }
+
+    /// Решения, которые человек ещё не открывал. Видно у свёрнутого проекта: у раскрытого новые задачи отмечены сами.
+    private var fresh: Int {
+        isExpanded ? 0 : store.freshCount(project)
+    }
+
+    private var failed: Bool {
+        if case .failed = store.states[project] { return true }
+        return false
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(store.displayName(project))
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+            if failed {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            if fresh > 0 {
+                Text("\(fresh)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .help("Новых решений: \(fresh)")
+            }
+        }
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { store.setExpanded(project, !isExpanded) }
+        .help(project)
+        .contextMenu {
+            Button("Показать в Finder") {
+                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: project)
+            }
+            Divider()
+            Button("Убрать из списка") { store.remove(project) }
+        }
+    }
+}
+
+struct ProjectItems: View {
+    @EnvironmentObject private var store: AppStore
+    let project: String
+
+    var body: some View {
+        switch store.states[project] {
+        case .loaded(let listing):
+            if listing.initialized {
+                items(listing)
+            } else {
+                stub(AppStore.installID, symbol: "book.closed", title: "Журнала ещё нет")
+            }
+        case .failed:
+            stub(AppStore.errorID, symbol: "exclamationmark.triangle", title: "Не удалось прочитать")
+        case .loading, nil:
+            Text("Читаю…")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Под проектом лежит его журнал: по строке на задачу, в которой принимались решения.
+    @ViewBuilder private func items(_ listing: Listing) -> some View {
+        let shown = store.fullList.contains(project) ? listing.tasks : Array(listing.tasks.prefix(AppStore.tasksPreview))
+
+        if listing.tasks.isEmpty {
+            stub(AppStore.emptyID, symbol: "book.closed", title: "Решений пока нет")
+        }
+        ForEach(shown) { task in
+            let isNew = store.isNew(task, in: project)
+            ItemRow(
+                symbol: nil,
+                title: task.title,
+                subtitle: [Dates.row(task.date), Words.decisions(task.records)].compactMap { $0 }.joined(separator: " · "),
+                strong: isNew,
+                muted: false,
+                selected: isSelected(task.id),
+                hint: [
+                    Dates.full(task.date),
+                    task.uncommitted ? "Ещё не закоммичено" : nil,
+                    task.preview.isEmpty ? nil : task.preview,
+                ].compactMap { $0 }.joined(separator: "\n")
+            )
+            .tag(Selection(project: project, item: task.id))
+        }
+        if shown.count < listing.tasks.count {
+            Button("Показать ещё \(listing.tasks.count - shown.count)") { store.showAllTasks(project) }
+                .buttonStyle(.plain)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 20)
+        }
+        if !listing.items.isEmpty {
+            branches(listing.items)
+        }
+    }
+
+    /// Работа, которой ещё нет в основной ветке. Свёрнута: кто работает в одной ветке, её не раскрывает.
+    private func branches(_ items: [ReviewItem]) -> some View {
+        let isOpen = store.branchesOpen.contains(project)
+        return DisclosureGroup(
+            isExpanded: Binding(get: { isOpen }, set: { store.setBranchesOpen(project, $0) })
+        ) {
+            ForEach(items) { item in
+                ItemRow(
+                    symbol: "arrow.triangle.branch",
+                    title: item.title,
+                    // Про ветку человеку важно, давно ли её трогали и есть ли в ней что читать.
+                    subtitle: [Dates.ago(item.date), (item.records ?? 0) > 0 ? Words.decisions(item.records ?? 0) : "решений нет"]
+                        .compactMap { $0 }.joined(separator: " · "),
+                    strong: false,
+                    // Ветка, которую давно не трогали, не должна выглядеть как живая работа.
+                    muted: Dates.isOlder(item.date, thanDays: 14),
+                    selected: isSelected(item.id),
+                    hint: [item.meta, item.preview.isEmpty ? nil : item.preview].compactMap { $0 }.joined(separator: "\n")
+                )
+                .tag(Selection(project: project, item: item.id))
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text("Ветки")
+                    .font(.system(size: 13))
+                Spacer(minLength: 4)
+                Text("\(items.count)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { store.setBranchesOpen(project, !isOpen) }
+            .help("Работа, которой ещё нет в основной ветке")
+        }
+    }
+
+    private func isSelected(_ item: String) -> Bool {
+        store.selection == Selection(project: project, item: item)
+    }
+
+    private func stub(_ id: String, symbol: String, title: String) -> some View {
+        ItemRow(symbol: symbol, title: title, subtitle: "", strong: false, muted: false, selected: isSelected(id), hint: "")
+            .tag(Selection(project: project, item: id))
+    }
+}
+
+/// Одна строка под проектом: название и под ним мелкая строка с датой и числом решений.
+struct ItemRow: View {
+    /// Значок пункта. У задач его нет: на этом месте точка, если в задаче есть непрочитанное.
+    let symbol: String?
+    let title: String
+    let subtitle: String
+    /// Непрочитанное: жирное название и точка.
+    let strong: Bool
+    /// Давно не менялось: название серое.
+    let muted: Bool
+    let selected: Bool
+    let hint: String
+
+    private var tint: AnyShapeStyle {
+        if selected { return AnyShapeStyle(.primary) }
+        return muted ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.accentColor)
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            // Место под значок занято всегда, иначе названия прочитанных задач съезжают влево.
+            ZStack {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(tint)
+                } else if strong {
+                    Circle().fill(tint).frame(width: 6, height: 6)
+                }
+            }
+            .frame(width: 14, height: 16)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.system(size: 13, weight: strong ? .semibold : .regular))
+                    .foregroundStyle(muted && !selected ? .secondary : .primary)
+                    // Название задачи — главное в строке, ему можно занять две. Имя ветки режем посередине:
+                    // у веток одного агента начало одинаковое, различается хвост.
+                    .lineLimit(symbol == nil ? 2 : 1)
+                    .truncationMode(symbol == nil ? .tail : .middle)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 3)
+        .help(hint)
+    }
+}
+
+// MARK: страница справа
+
+struct DetailView: View {
+    @EnvironmentObject private var store: AppStore
+
+    var body: some View {
+        page
+            // Новый пункт списка — новая страница, прокрутка начинается сверху.
+            .id(store.selection)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .textBackgroundColor))
+    }
+
+    @ViewBuilder private var page: some View {
+        if let error = store.openError {
+            MessageView(symbol: "exclamationmark.triangle", title: "Не получилось открыть проект", text: error)
+        } else if let selection = store.selection {
+            switch store.states[selection.project] {
+            case .failed(let message):
+                MessageView(symbol: "exclamationmark.triangle", title: "Не получилось прочитать проект", text: message)
+            case .loaded(let listing) where !listing.initialized:
+                InstallView(project: selection.project, listing: listing)
+            case .loaded where selection.item == AppStore.emptyID:
+                MessageView(
+                    symbol: "book.closed",
+                    title: "Решений пока нет",
+                    text: "Журнал установлен, но записей в нём ещё нет. Задача появится здесь, когда агент примет решение, которое стоит записать."
+                )
+            default:
+                report
+            }
+        } else if store.projects.isEmpty {
+            WelcomeView()
+        } else {
+            Color.clear
+        }
+    }
+
+    @ViewBuilder private var report: some View {
+        switch store.detail {
+        case .empty:
+            Color.clear
+        case .loading:
+            ProgressView()
+        case .failed(let message):
+            MessageView(symbol: "exclamationmark.triangle", title: "Не получилось построить отчёт", text: message)
+        case .report(let report):
+            if let task = store.selectedTask {
+                TaskPage(caption: caption(for: task), report: report)
+            } else {
+                ReportView(
+                    title: store.selectedItem?.title ?? report.project,
+                    caption: store.selectedItem?.range ?? "\(report.base) → \(report.target)",
+                    report: report
+                )
+            }
+        }
+    }
+
+    private func caption(for task: TaskItem) -> String {
+        [Dates.full(task.date), task.uncommitted ? "ещё не закоммичено" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// Страница задачи: постановка, все её решения и то, что замечено в изменениях рядом с ней.
+struct TaskPage: View {
+    let caption: String
+    let report: Report
+
+    var body: some View {
+        Page {
+            if let task = report.tasks.first {
+                PageHeader(caption: caption, title: task.title, summary: nil)
+                if !task.statement.isEmpty {
+                    Statement(text: task.statement)
+                        .padding(.top, 20)
+                }
+                // Четыре типа основания для читателя делятся на две неравные кучки:
+                // где выбор сделан без него и без проверки, и где смотреть не на что.
+                RecordGroup(
+                    title: "Стоит посмотреть",
+                    note: "Агент выбрал сам: варианты не сравнивал и человека не спрашивал.",
+                    records: task.records.filter { Basis.needsLook($0.basisType) }
+                )
+                RecordGroup(
+                    title: "Для сведения",
+                    note: "Решено разработчиком или командой, проверено агентом или упирается во внешнее ограничение.",
+                    records: task.records.filter { !Basis.needsLook($0.basisType) }
+                )
+            }
+            Diagnostics(report: report)
+            if !report.stats.files.isEmpty {
+                CodeFiles(stats: report.stats)
+            }
+        }
+    }
+}
+
+struct RecordGroup: View {
+    let title: String
+    let note: String
+    let records: [Record]
+
+    var body: some View {
+        if !records.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(title) · \(records.count)")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(note)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.bottom, 2)
+                ForEach(records) { RecordCard(record: $0) }
+            }
+            .padding(.top, 30)
+        }
+    }
+}
+
+/// Страница ветки: решения, которых ещё нет в основной ветке.
+struct ReportView: View {
+    let title: String
+    let caption: String
+    let report: Report
+
+    var body: some View {
+        Page {
+            PageHeader(caption: caption, title: title, summary: report.stats.line)
+            BasisPills(records: report.tasks.flatMap(\.records))
+
+            if report.tasks.isEmpty {
+                Text("В этих изменениях решений нет.")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 26)
+            }
+            ForEach(report.tasks) { TaskSection(task: $0) }
+
+            Diagnostics(report: report)
+            if !report.stats.files.isEmpty {
+                CodeFiles(stats: report.stats)
+            }
+        }
+    }
+}
+
+/// Что стоит перепроверить: изменения без записи и замечания к самим записям.
+struct Diagnostics: View {
+    let report: Report
+
+    var body: some View {
+        if !report.triggers.isEmpty {
+            SectionTitle("Возможно, решено молча")
+            ForEach(report.triggers) { trigger in
+                MarkRow(
+                    symbol: trigger.mentionedIn == nil ? "questionmark.circle.fill" : "checkmark.circle.fill",
+                    color: trigger.mentionedIn == nil ? .orange : .green,
+                    text: trigger.text + " — " + (trigger.mentionedIn.map { "упомянуто в «\($0)»" } ?? "записи нет"),
+                    detail: trigger.location
+                )
+            }
+        }
+
+        if !report.issues.isEmpty || !report.notes.isEmpty {
+            SectionTitle("Замечания")
+            ForEach(Array(report.issues.enumerated()), id: \.offset) { _, issue in
+                MarkRow(
+                    symbol: issue.level == "error" ? "xmark.circle.fill" : "exclamationmark.triangle.fill",
+                    color: issue.level == "error" ? .red : .yellow,
+                    text: (issue.heading.map { "«\($0)»" } ?? issue.file) + ": " + issue.msg,
+                    detail: nil
+                )
+            }
+            ForEach(report.notes, id: \.self) { note in
+                MarkRow(symbol: "exclamationmark.triangle.fill", color: .yellow, text: note, detail: nil)
+            }
+        }
+    }
+}
+
+struct Page<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .frame(maxWidth: 720, alignment: .leading)
+                .padding(.horizontal, 36)
+                .padding(.top, 14)
+                .padding(.bottom, 40)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Мелкая строка по центру и крупный заголовок под ней, как у заметки.
+struct PageHeader: View {
+    let caption: String
+    let title: String
+    let summary: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(caption)
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.bottom, 20)
+            Text(title)
+                .font(.system(size: 26, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+            if let summary {
+                Text(summary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 6)
+            }
+        }
+        .textSelection(.enabled)
+    }
+}
+
+struct TaskSection: View {
+    let task: TaskGroup
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(task.title)
+                .font(.system(size: 17, weight: .semibold))
+            if !task.statement.isEmpty { Statement(text: task.statement) }
+            ForEach(task.records) { RecordCard(record: $0) }
+        }
+        .padding(.top, 32)
+    }
+}
+
+/// Постановка — слова человека, поэтому оформлена как цитата.
+struct Statement: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+            .padding(.leading, 13)
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 1.5).fill(.quaternary).frame(width: 3)
+            }
+            .padding(.bottom, 4)
+    }
+}
+
+enum Basis {
+    /// Те же названия агент пишет в журнале. Старые записи с прежними названиями
+    /// («пробовал», «по умолчанию») утилита приводит к тем же типам.
+    static func name(_ type: String) -> String {
+        switch type {
+        case "developer": return "решено разработчиком"
+        case "team": return "решено командой"
+        case "human": return "решено человеком"
+        case "tried": return "проверено агентом"
+        case "constraint": return "внешнее ограничение"
+        case "default": return "агент решил сам"
+        default: return "основание не указано"
+        }
+    }
+
+    static func hint(_ type: String) -> String {
+        switch type {
+        case "developer": return "Так сказал разработчик в разговоре с агентом. В основании его слова."
+        case "team": return "Решение пришло от команды. В основании написано, кто, когда и где это сказал."
+        case "human": return "Так сказал человек. Запись сделана по прежним правилам: разработчик это был или команда, в ней не различается."
+        case "tried": return "Агент запустил другой вариант, и тот не подошёл. В основании написано, что произошло."
+        case "constraint": return "Другой вариант невозможен: мешает существующий код, документация или внешний сервис. Когда помеха исчезнет, к решению стоит вернуться."
+        case "default": return "Агент выбрал сам: варианты не сравнивал и человека не спрашивал."
+        default: return "Агент не написал, на чём основано решение."
+        }
+    }
+
+    /// Выбор сделан без человека и без проверки: такие записи читают первыми.
+    static func needsLook(_ type: String) -> Bool {
+        !["developer", "team", "human", "tried", "constraint"].contains(type)
+    }
+
+    static func color(_ type: String) -> Color {
+        switch type {
+        case "default": return .orange
+        case "tried": return .blue
+        case "constraint": return .purple
+        case "developer", "human": return .green
+        case "team": return .teal
+        default: return .red
+        }
+    }
+}
+
+struct RecordCard: View {
+    let record: Record
+
+    private var color: Color { Basis.color(record.basisType) }
+    private var badge: String { Basis.name(record.basisType) + (record.changed ? " · изменена" : "") }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(badge.uppercased())
+                .font(.system(size: 10.5, weight: .semibold))
+                .kerning(0.5)
+                .foregroundStyle(color)
+                .help(Basis.hint(record.basisType))
+            Text(record.heading)
+                .font(.system(size: 15, weight: .semibold))
+                .strikethrough(record.supersededBy != nil)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 5) {
+                field("вместо", record.instead.isEmpty ? "—" : record.instead)
+                field("основание", record.basisText.isEmpty ? "—" : record.basisText)
+                if !record.supersedes.isEmpty { field("заменяет", record.supersedes) }
+                if let newer = record.supersededBy { field("заменено", newer) }
+                if !record.extra.isEmpty { field("ещё", record.extra) }
+            }
+            .padding(.top, 1)
+        }
+        .textSelection(.enabled)
+        .padding(.vertical, 14)
+        .padding(.leading, 19)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.055))
+        .overlay(alignment: .leading) { color.frame(width: 3) }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .opacity(record.supersededBy == nil ? 1 : 0.55)
+    }
+
+    private func field(_ name: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(name)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .frame(width: 76, alignment: .leading)
+            Text(value)
+                .font(.system(size: 13))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct BasisPills: View {
+    let records: [Record]
+
+    // Сначала то, что требует больше внимания.
+    private static let order = ["none", "default", "tried", "constraint", "team", "developer", "human"]
+
+    private var pills: [(type: String, text: String)] {
+        Self.order.compactMap { type in
+            let matching = records.filter { $0.basisType == type }
+            guard !matching.isEmpty else { return nil }
+            return (type, "\(Basis.name(type)) \(matching.count)")
+        }
+    }
+
+    var body: some View {
+        if !pills.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(pills, id: \.type) { pill in
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Basis.color(pill.type))
+                            .frame(width: 7, height: 7)
+                        Text(pill.text)
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Basis.color(pill.type).opacity(0.15)))
+                    .help(Basis.hint(pill.type))
+                }
+            }
+            .padding(.top, 14)
+        }
+    }
+}
+
+struct SectionTitle: View {
+    private let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, 36)
+            .padding(.bottom, 4)
+    }
+}
+
+struct MarkRow: View {
+    let symbol: String
+    let color: Color
+    let text: String
+    let detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                Image(systemName: symbol)
+                    .foregroundStyle(color)
+                    .frame(width: 16)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let detail {
+                        Text(detail)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.vertical, 8)
+            Divider()
+        }
+        .font(.system(size: 13))
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct CodeFiles: View {
+    let stats: Stats
+    @State private var expanded = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(stats.files) { file in
+                    Text("\(file.status)  \(file.path)")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 6)
+        } label: {
+            Text("\(stats.filesLabel ?? "Изменённые файлы"): \(stats.files.count)")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 36)
+    }
+}
+
+// MARK: экраны без проекта
+
+struct WelcomeView: View {
+    @EnvironmentObject private var store: AppStore
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "arrow.triangle.branch")
+                .font(.system(size: 40))
+                .foregroundStyle(Color.accentColor)
+            Text("Решения")
+                .font(.largeTitle.bold())
+            Text("Добавь папку проекта, чтобы увидеть, какие решения в нём принимались и на чём они основаны.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+            Button("Добавить проект…") { store.chooseFolder() }
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, 6)
+            Text("Папку можно перетащить прямо в окно.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(40)
+    }
+}
+
+struct InstallView: View {
+    @EnvironmentObject private var store: AppStore
+    let project: String
+    let listing: Listing
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "book.closed")
+                .font(.system(size: 40))
+                .foregroundStyle(Color.accentColor)
+            Text("В проекте «\(listing.project)» пока нет журнала решений")
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+            Text("Установка создаст папку decisions с правилами для агентов и допишет короткий блок в AGENTS.md и CLAUDE.md. Остальные файлы проекта не меняются.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 460)
+            Button("Установить журнал решений") { store.installJournal(project) }
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .disabled(store.installing.contains(project))
+                .padding(.top, 6)
+        }
+        .padding(40)
+    }
+}
+
+struct MessageView: View {
+    let symbol: String
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 34))
+                .foregroundStyle(.secondary)
+            Text(title)
+                .font(.title3.bold())
+            Text(text)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .textSelection(.enabled)
+                .frame(maxWidth: 520)
+        }
+        .padding(40)
+    }
+}
+
+enum Words {
+    static func decisions(_ count: Int) -> String {
+        "\(count) \(plural(count, "решение", "решения", "решений"))"
+    }
+
+    static func plural(_ count: Int, _ one: String, _ few: String, _ many: String) -> String {
+        let mod10 = count % 10
+        let mod100 = count % 100
+        if mod10 == 1, mod100 != 11 { return one }
+        if (2...4).contains(mod10), !(12...14).contains(mod100) { return few }
+        return many
+    }
+}
+
+enum Dates {
+    private static let parser = ISO8601DateFormatter()
+    private static let locale = Locale(identifier: "ru_RU")
+
+    private static let time: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private static let day: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.setLocalizedDateFormatFromTemplate("d MMM")
+        return formatter
+    }()
+
+    private static let long: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateStyle = .long
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    static func parse(_ iso: String?) -> Date? {
+        iso.flatMap { parser.date(from: $0) }
+    }
+
+    /// Для строки списка: время у сегодняшних, «вчера», иначе число и месяц.
+    static func row(_ iso: String?) -> String? {
+        guard let date = parse(iso) else { return nil }
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return time.string(from: date) }
+        if calendar.isDateInYesterday(date) { return "вчера" }
+        return day.string(from: date)
+    }
+
+    static func full(_ iso: String?) -> String? {
+        parse(iso).map { long.string(from: $0) }
+    }
+
+    private static let relative: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.unitsStyle = .short
+        return formatter
+    }()
+
+    /// Для веток: как давно их трогали. Возраст здесь важнее точной даты.
+    static func ago(_ iso: String?) -> String? {
+        guard let date = parse(iso) else { return nil }
+        if date.timeIntervalSinceNow > -60 { return "сейчас" }
+        return relative.localizedString(for: date, relativeTo: Date())
+    }
+
+    static func isOlder(_ iso: String?, thanDays days: Int) -> Bool {
+        guard let date = parse(iso) else { return false }
+        return date.timeIntervalSinceNow < -Double(days) * 86_400
+    }
+}

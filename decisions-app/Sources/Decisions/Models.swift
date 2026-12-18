@@ -1,0 +1,106 @@
+import Foundation
+
+// Модели повторяют JSON, который печатает decisions.mjs (команды list, task, show --json).
+
+struct Listing: Decodable, Sendable {
+    let project: String
+    let root: String
+    let initialized: Bool
+    let branch: String?
+    let defaultBranch: String?
+    let journalTotal: Int
+    /// Задачи журнала в открытой папке: по одной на файл с записями, сверху то, что менялось последним.
+    let tasks: [TaskItem]
+    /// Работа, которой ещё нет в основной ветке: другие ветки и папки с ними.
+    let items: [ReviewItem]
+}
+
+struct TaskItem: Decodable, Identifiable, Hashable, Sendable {
+    let id: String
+    let file: String
+    let title: String
+    let date: String?
+    let records: Int
+    /// Заголовки записей через точку.
+    let preview: String
+    /// Меняется вместе с записями: по ней видно, что в задаче появилось новое.
+    let signature: String
+    let uncommitted: Bool
+}
+
+struct ReviewItem: Decodable, Identifiable, Hashable, Sendable {
+    let id: String
+    let kind: String
+    let title: String
+    /// Контекст для строки списка: ветка, число коммитов.
+    let meta: String
+    /// Что с чем сравнивается: «main → HEAD» или короткий хеш коммита.
+    let range: String
+    /// Заголовки новых записей через точку.
+    let preview: String
+    let date: String?
+    let records: Int?
+    let args: [String]
+    let cwd: String
+}
+
+struct Report: Decodable, Sendable {
+    let project: String
+    let base: String
+    let target: String
+    let stats: Stats
+    let tasks: [TaskGroup]
+    let triggers: [Trigger]
+    let issues: [Issue]
+    let notes: [String]
+}
+
+struct Stats: Decodable, Sendable {
+    let line: String
+    let files: [ChangedFile]
+    /// Как назвать список файлов. У страницы задачи он говорит, откуда эти файлы взялись.
+    let filesLabel: String?
+}
+
+struct ChangedFile: Decodable, Identifiable, Sendable {
+    let status: String
+    let path: String
+    var id: String { path }
+}
+
+struct TaskGroup: Decodable, Identifiable, Sendable {
+    let file: String
+    let title: String
+    let statement: String
+    let records: [Record]
+    var id: String { file }
+}
+
+struct Record: Decodable, Identifiable, Sendable {
+    let file: String
+    let line: Int
+    let heading: String
+    let instead: String
+    let basisType: String
+    let basisLabel: String
+    let basisText: String
+    let supersedes: String
+    let supersededBy: String?
+    let extra: String
+    let changed: Bool
+    var id: String { "\(file)\n\(heading)" }
+}
+
+struct Trigger: Decodable, Identifiable, Sendable {
+    let text: String
+    let location: String
+    let mentionedIn: String?
+    var id: String { "\(text)\n\(location)" }
+}
+
+struct Issue: Decodable, Sendable {
+    let level: String
+    let file: String
+    let heading: String?
+    let msg: String
+}

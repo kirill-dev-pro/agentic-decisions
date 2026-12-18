@@ -1,0 +1,21 @@
+#!/bin/bash
+# Собирает dist/Decisions.app. Утилита и шаблоны берутся из ../decisions-kit.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+swift build -c release
+
+APP=dist/Decisions.app
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/kit"
+cp .build/release/Decisions "$APP/Contents/MacOS/Decisions"
+cp Info.plist "$APP/Contents/Info.plist"
+cp ../decisions-kit/decisions.mjs "$APP/Contents/Resources/kit/"
+cp -R ../decisions-kit/templates "$APP/Contents/Resources/kit/"
+xcrun actool Assets.xcassets --compile "$APP/Contents/Resources" --platform macosx \
+  --minimum-deployment-target 13.0 --accent-color AccentColor \
+  --output-partial-info-plist "$(mktemp)" > /dev/null
+if [ -f AppIcon.icns ]; then cp AppIcon.icns "$APP/Contents/Resources/"; fi
+codesign --force --sign - "$APP" 2>/dev/null
+
+echo "Готово: $(pwd)/$APP"
