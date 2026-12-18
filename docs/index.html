@@ -159,21 +159,6 @@ h2 .dim { color: var(--mute); }
 
 /* the problem: a pull request nobody can read, and the three choices in it */
 .versus { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: clamp(28px, 6vw, 110px); align-items: center; margin-top: clamp(56px, 7vw, 96px); }
-.pr { padding: 22px 24px 26px; color: var(--ink-soft); }
-.pr .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 15px; }
-.pr .head b { font-size: 17px; color: var(--ink); font-weight: 700; }
-.pr .stat { font-family: var(--mono); font-size: 13px; }
-.pr .stat .add { color: #2c7a52; }
-.pr .stat .del { color: #b42318; }
-.diff { margin-top: 16px; display: grid; gap: 7px; -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); mask-image: linear-gradient(to bottom, #000 40%, transparent); }
-.diff i { display: block; height: 9px; border-radius: 3px; background: #e4ded0; }
-.diff i.a { background: #cfe7d4; }
-.diff i.d { background: #f3d6d2; }
-.pr .lost { margin: 14px 0 0; font-size: 14px; color: var(--mute); }
-.log { padding: 26px clamp(20px, 2.4vw, 32px) 28px; }
-.log .file { font-family: var(--mono); font-size: 12.5px; color: var(--mute); }
-.log h3 { margin: 6px 0 4px; font-size: clamp(22px, 2vw, 27px); letter-spacing: -0.02em; }
-.log .task { margin: 0 0 6px; color: var(--mute); font-size: 14px; }
 .entry { position: relative; margin-top: 12px; padding: 13px 16px 14px 19px; border-radius: 12px; background: rgb(34 48 58 / 0.045); }
 .entry::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--c); }
 .entry .badge { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c); font-variation-settings: 'ROND' 100; }
@@ -183,20 +168,6 @@ h2 .dim { color: var(--mute); }
 .default { --c: var(--default); } .tried { --c: var(--tried); } .constraint { --c: var(--constraint); } .developer { --c: var(--developer); } .team { --c: var(--team); }
 .versus .note { position: absolute; left: calc(50% - 4.5vw); top: -34px; width: 190px; color: #2c3a44; font-size: 24px; line-height: 1.05; transform: rotate(-4deg); text-align: center; }
 .versus .note svg { display: block; width: 110px; height: 70px; margin: 2px auto 0; overflow: visible; }
-
-/* how it works */
-.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(48px, 6vw, 88px) clamp(32px, 6vw, 112px); margin-top: clamp(64px, 8vw, 112px); }
-.step .n {
-  display: block; font-weight: 700; font-variation-settings: 'ROND' 100; line-height: 0.8; letter-spacing: -0.04em;
-  font-size: clamp(96px, 11vw, 160px); color: transparent; -webkit-text-stroke: 1.5px rgb(34 48 58 / 0.42);
-}
-.step h3 { margin: 20px 0 12px; font-size: clamp(24px, 2.2vw, 31px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
-.step p { margin: 0; max-width: 31rem; color: var(--ink-soft); }
-.step p + p { margin-top: 12px; color: var(--mute); font-size: 15px; }
-.types { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.types span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; background: color-mix(in srgb, var(--c) 12%, transparent); font-size: 14px; font-weight: 600; font-variation-settings: 'ROND' 100; color: color-mix(in srgb, var(--c) 82%, #000); }
-.types span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-.mark-line { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--wash); font-family: var(--mono); font-size: 13px; color: var(--ink-soft); overflow-x: auto; white-space: nowrap; }
 
 /* the three things */
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 32px); margin-top: clamp(56px, 7vw, 96px); align-items: start; }
@@ -209,43 +180,13 @@ h2 .dim { color: var(--mute); }
 .thing .go { margin-top: auto; padding-top: 24px; }
 .soon { display: inline-block; padding: 4px 11px; border-radius: 999px; background: #dcebf3; color: #2a5d7c; font-size: 13px; font-weight: 700; font-variation-settings: 'ROND' 100; }
 
-/* skills: the command and the prompt */
-.skills .split { align-items: start; }
-.code {
-  position: relative; margin-top: 14px; border-radius: 18px; background: var(--ink); padding: 18px 60px 18px 22px;
-  font-family: var(--mono); font-size: 14px; line-height: 1.65; color: #dfe6e9; white-space: pre-wrap;
-}
-.code .ps { color: #ffc27a; user-select: none; }
-/* the command wraps instead of running under the copy button */
-.code.cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
-.code .mu { color: #8a9aa3; }
-.code .copy {
-  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px;
-  background: rgb(255 255 255 / 0.08); color: #dfe6e9; cursor: pointer; transition: background 0.3s var(--ease);
-}
-.code .copy:hover { background: rgb(255 255 255 / 0.16); }
-.code .copy[data-done] { color: #9fd18b; }
-.code .copy svg { width: 17px; height: 17px; }
-.label { margin: 30px 0 0; font-weight: 700; font-size: 18px; font-variation-settings: 'ROND' 0; letter-spacing: -0.01em; }
-.label + .fine, .code + .fine { margin: 10px 0 0; font-size: 14px; color: var(--mute); }
-.fine code { font-size: 13px; color: var(--ink-soft); }
-.files { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.files li { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 14px; font-size: 15px; color: var(--ink-soft); }
-.files code { font-size: 13.5px; color: var(--ink); }
-
 /* the app: its own window on the sky */
-.split.top-aligned { align-items: start; }
 .desk {
   position: relative; margin: clamp(48px, 6vw, 80px) 0 0; padding: clamp(18px, 4vw, 64px) clamp(18px, 4vw, 64px) clamp(18px, 6vw, 96px); border-radius: 26px; overflow: hidden;
   background: url('img/hero.webp') 30% 18% / 130% auto no-repeat;
   box-shadow: 0 30px 80px -30px rgb(40 60 80 / 0.45);
 }
 .desk .win { display: block; width: 74%; height: auto; border-radius: 12px; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 24px 60px -12px rgb(30 40 50 / 0.38); }
-.desk .settings { position: absolute; right: clamp(12px, 3vw, 48px); bottom: clamp(12px, 3vw, 48px); width: 40%; }
-.points { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; max-width: 34rem; }
-.points li { display: grid; grid-template-columns: 26px minmax(0, 1fr); color: var(--ink-soft); }
-.points li::before { content: '✓'; font-weight: 700; color: var(--accent); }
-.points b { color: var(--ink); font-weight: 600; }
 .app .ctas { animation: none; }
 .app .meta { margin: 14px 0 0; font-size: 14px; color: var(--mute); }
 
@@ -314,6 +255,139 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
 @supports (animation-timeline: view()) {
   .reveal { animation: fade linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
 }
+/* why: a pull request on GitHub next to the same work in the app */
+.versus { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: start; }
+.gh, .mac { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-variation-settings: normal; letter-spacing: 0; }
+.gh {
+  position: relative; border-radius: 12px; background: #fff; color: #1f2328; overflow: hidden;
+  box-shadow: 0 0 0 1px #d0d7de, 0 30px 80px -30px rgb(60 50 30 / 0.35);
+}
+.gh-top { padding: 18px 20px 0; }
+.gh-title { font-size: 22px; font-weight: 400; line-height: 1.25; }
+.gh-title .num { color: #59636e; font-weight: 300; }
+.gh-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: #59636e; }
+.gh-state code { padding: 1px 6px; border-radius: 6px; background: #ddf4ff; color: #0969da; font-family: var(--mono); font-size: 12px; }
+.gh-state b { color: #1f2328; font-weight: 600; }
+.open { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; background: #1f883d; color: #fff; font-weight: 600; font-size: 13px; }
+.open svg { width: 14px; height: 14px; }
+.gh-tabs { display: flex; align-items: center; gap: 2px; margin-top: 16px; border-bottom: 1px solid #d0d7de; font-size: 13.5px; color: #59636e; white-space: nowrap; overflow: hidden; }
+.gh-tabs > span { padding: 9px 12px 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.gh-tabs > span.on { border-bottom-color: #fd8c73; color: #1f2328; font-weight: 600; }
+.gh-tabs i { font-style: normal; display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #eff2f5; font-size: 12px; text-align: center; color: #1f2328; font-weight: 500; }
+.gh-bar { display: flex; justify-content: space-between; gap: 12px; padding: 10px 2px 0; font-size: 12.5px; color: #59636e; }
+.gh-total { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.add { color: #1a7f37; } .del { color: #d1242f; }
+.gh-files { padding: 12px 14px 0; max-height: 700px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 96%); mask-image: linear-gradient(to bottom, #000 62%, transparent 96%); }
+.gh-file { border: 1px solid #d0d7de; border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.gh-fh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f6f8fa; border-bottom: 1px solid #d0d7de; font-size: 12.5px; }
+.gh-fh code { font-family: var(--mono); font-size: 12px; color: #1f2328; font-weight: 600; }
+.gh-fh .chev { color: #59636e; }
+.gh-st { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; }
+.blocks { display: inline-flex; gap: 1px; }
+.blocks i { width: 7px; height: 7px; background: #1f883d; border-radius: 1px; }
+.viewed { margin-left: auto; padding: 2px 8px; border: 1px solid #d0d7de; border-radius: 6px; color: #59636e; font-size: 12px; background: #fff; }
+.gh-diff { font-family: var(--mono); font-size: 11.5px; line-height: 1.55; }
+.gh-diff > div { display: grid; grid-template-columns: 34px 16px minmax(0, 1fr); }
+.gh-diff code { white-space: pre; overflow: hidden; text-overflow: clip; font-family: inherit; }
+.gh-diff .hunk { background: #ddf4ff; color: #59636e; }
+.gh-diff .hunk span { background: #b6e3ff; }
+.gh-diff .ln.a { background: #e6ffec; }
+.gh-diff .ln.a .no { background: #ccffd8; }
+.gh-diff .no { padding-right: 6px; text-align: right; color: #59636e; }
+.gh-diff .sg { text-align: center; color: #1a7f37; }
+.gh-diff .k { color: #cf222e; } .gh-diff .s { color: #0a3069; } .gh-diff .n { color: #0550ae; } .gh-diff .c { color: #6e7781; }
+.gh-more { margin: 0; padding: 4px 20px 18px; font-size: 13px; color: #59636e; text-align: center; }
+.gh-more u { color: #0969da; text-decoration: none; }
+
+/* a window of the Decisions app, light, in the system font */
+.mac { border-radius: 12px; background: #fff; color: #1d1d1f; overflow: hidden; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.22), 0 30px 80px -30px rgb(40 50 60 / 0.45); }
+.mac-bar { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 16px; background: #f4f4f4; border-bottom: 1px solid #e3e3e3; }
+.dots { display: inline-flex; gap: 8px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
+.mac-title { display: grid; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.mac-title small { font-size: 11px; font-weight: 400; color: #8a8a8e; }
+.mac-page { padding: 14px clamp(18px, 2.4vw, 30px) 24px; }
+.mac-cap { text-align: center; font-size: 11px; color: #aeaeb2; }
+.mac-page h3 { margin: 12px 0 8px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; font-family: inherit; font-variation-settings: normal; }
+.mac-quote { margin: 0; padding-left: 11px; border-left: 3px solid #e5e5ea; font-size: 12.5px; color: #6e6e73; }
+.mac-group { margin: 20px 0 8px; font-size: 12.5px; font-weight: 600; }
+.mac-card { position: relative; margin-top: 8px; padding: 11px 14px 12px 17px; border-radius: 9px; background: rgb(0 0 0 / 0.045); }
+.mac-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 9px 0 0 9px; background: var(--c); }
+.mac-card .badge { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--c); }
+.mac-card .h { margin: 4px 0 6px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.mac-card .f { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; font-size: 12.5px; line-height: 1.4; }
+.mac-card .f + .f { margin-top: 3px; }
+.mac-card .f b { font-weight: 400; color: #8a8a8e; }
+.mac-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgb(0 0 0 / 0.07); }
+.mbtn { padding: 3px 11px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 1px 1px rgb(0 0 0 / 0.06); font-size: 12px; color: #1d1d1f; }
+.mbtn.pressed { background: #e8e8ed; }
+.mbtn.blue { background: #0a84ff; color: #fff; box-shadow: none; }
+
+/* how it works: a plain list, the words left and a picture of the moment right */
+.flow { display: grid; gap: clamp(56px, 8vw, 112px); margin-top: clamp(56px, 7vw, 96px); }
+.row { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
+.row h3 { margin: 0 0 12px; font-size: clamp(24px, 2.2vw, 31px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.row p { margin: 0; max-width: 30rem; color: var(--ink-soft); }
+.vis { margin: 0; }
+
+/* a small terminal */
+.term { border-radius: 12px; background: #1d2730; color: #dfe6e9; overflow: hidden; box-shadow: 0 30px 70px -30px rgb(30 40 50 / 0.55); font-family: var(--mono); }
+.term-bar { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px 0 14px; background: #27323b; }
+.term-title { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font); font-size: 13px; font-weight: 600; color: #93a1aa; pointer-events: none; }
+.term-body { padding: 16px 20px 18px; font-size: 13px; line-height: 1.7; }
+.term-body p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #dfe6e9; max-width: none; }
+.term-body .mu { color: #8a9aa3; }
+.term-body .b { font-weight: 600; color: #fff; }
+.term-body .ps { color: #ffc27a; user-select: none; }
+.term-body .add { color: #9fd18b; }
+.term-body .q { color: #ffc27a; } .term-body .ok { color: #9fd18b; }
+.term-body .dot-ok { color: #9fd18b; }
+.term-body b { font-weight: 600; color: #fff; }
+
+/* five kinds of basis */
+.kinds { position: relative; display: grid; gap: 10px; max-width: 460px; }
+.kind { position: relative; display: grid; gap: 2px; padding: 12px 16px 13px 19px; border-radius: 12px; background: var(--sheet); box-shadow: 0 14px 34px -20px rgb(60 50 30 / 0.4); }
+.kind::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 12px 0 0 12px; background: var(--c); }
+.kind b { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c); font-variation-settings: 'ROND' 100; }
+.kind span { font-weight: 600; color: var(--ink); }
+.kinds-note { position: absolute; left: calc(100% + 18px); top: -6px; width: 120px; font-size: 23px; line-height: 1; color: #2c3a44; transform: rotate(-5deg); }
+.kinds-note svg { display: block; width: 80px; height: 46px; margin-top: 4px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+
+/* agree or redo */
+.answer { position: relative; max-width: 480px; padding-bottom: 8px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-variation-settings: normal; letter-spacing: 0; color: #1d1d1f; }
+.mac-card.solo { background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 20px 50px -24px rgb(40 50 60 / 0.45); }
+.pop { position: relative; width: min(330px, 86%); margin: -4px 0 0 auto; padding: 14px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 24px 60px -18px rgb(30 40 50 / 0.5); }
+.pop::before { content: ''; position: absolute; right: 34px; top: -7px; width: 14px; height: 14px; background: #fff; transform: rotate(45deg); box-shadow: -0.5px -0.5px 0 rgb(0 0 0 / 0.14); }
+.pop-h { font-size: 14px; font-weight: 600; }
+.pop-field { margin-top: 9px; padding: 7px 9px; border-radius: 6px; box-shadow: 0 0 0 1px #0a84ff, 0 0 0 4px rgb(10 132 255 / 0.25); font-size: 12.5px; line-height: 1.4; }
+.caret { display: inline-block; width: 1px; height: 14px; margin-left: 1px; vertical-align: -2px; background: currentColor; animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.pop-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.commit { display: inline-flex; align-items: center; gap: 9px; margin-top: 18px; padding: 7px 12px; border-radius: 14px; background: var(--sheet); box-shadow: 0 10px 26px -16px rgb(60 50 30 / 0.45); font-size: 12.5px; color: var(--ink-soft); }
+.commit .hash { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+
+/* skills: the command and the prompt, each in its own terminal */
+.terms { display: grid; gap: 18px; }
+.term .copy {
+  position: relative; z-index: 1; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 8px;
+  background: rgb(255 255 255 / 0.08); color: #dfe6e9; font: 600 13px/1 var(--font); cursor: pointer; transition: background 0.3s var(--ease), color 0.3s var(--ease);
+}
+.term .copy:hover { background: rgb(255 255 255 / 0.16); }
+.term .copy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.term .copy .i-done { display: none; }
+.term .copy[data-done] { background: rgb(159 209 139 / 0.16); color: #9fd18b; }
+.term .copy[data-done] .i-copy { display: none; }
+.term .copy[data-done] .i-done { display: block; }
+.terms .term-body { font-size: 14px; }
+.term.claude .term-body { padding: 14px 16px 16px; }
+.prompt { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; box-shadow: inset 0 0 0 1px #3c4a55; line-height: 1.6; overflow-wrap: anywhere; }
+.prompt .ps { color: #c9b8f5; }
+
+/* the app section without the list */
+.app .split { align-items: end; }
+.app .intro { margin-top: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
@@ -326,7 +400,9 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
   .split, .steps, .facts, .trio, .versus { grid-template-columns: minmax(0, 1fr); }
   .versus .note { position: static; width: auto; margin: -8px auto -4px; }
   .versus .note svg { transform: rotate(60deg); width: 80px; height: 56px; }
-  .files li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .row { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .kinds-note { display: none; }
+  .gh-files { max-height: 460px; }
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }
@@ -338,12 +414,11 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
   .mark .owner span, .mark .slash { display: none; }
   .star-note { right: 26px; top: 44px; font-size: 21px; }
   .star-note svg { width: 46px; height: 42px; }
-  .desk .settings { display: none; }
   .desk .win { width: 100%; }
   .desk { background-size: auto 140%; }
-  .code { font-size: 12.5px; padding-right: 54px; }
-  .code.cmd { white-space: pre-wrap; word-break: break-all; }
-  .mark-line { white-space: normal; }
+  .gh-tabs > span:nth-child(-n+3), .gh-bar > span:first-child { display: none; }
+  .gh-diff { font-size: 10.5px; }
+  .term-body, .terms .term-body { font-size: 12.5px; padding: 14px 16px 16px; }
   .lookout { width: 130px; }
   .cloud-a { right: -30px; top: 18px; }
   .plane { top: -12px; right: 4%; }
@@ -410,39 +485,50 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
       <p class="intro reveal">A teammate's agent opens a pull request with two hundred files in it. Nobody reads all of that, and nobody should have to. What you need to know is where the agent chose something you would not have guessed, and what that choice rests on. That fits on one page.</p>
 
       <div class="versus">
-        <div class="sheet pr reveal" aria-label="A large pull request">
-          <div class="head"><b>Reminders by email</b><span class="stat">214 files · <span class="add">+10,482</span> <span class="del">−3,117</span></span></div>
-          <div class="diff" aria-hidden="true">
-            <i style="width:62%"></i><i class="a" style="width:88%"></i><i class="a" style="width:74%"></i><i class="d" style="width:52%"></i><i style="width:40%"></i>
-            <i class="a" style="width:94%"></i><i class="a" style="width:68%"></i><i class="a" style="width:81%"></i><i class="d" style="width:60%"></i><i class="a" style="width:72%"></i>
-            <i style="width:46%"></i><i class="a" style="width:90%"></i><i class="a" style="width:58%"></i><i class="d" style="width:77%"></i><i class="a" style="width:66%"></i>
-            <i class="a" style="width:84%"></i><i style="width:38%"></i><i class="a" style="width:79%"></i>
+        <div class="gh reveal" aria-label="A pull request on GitHub with 214 changed files">
+          <div class="gh-top">
+            <div class="gh-title">Add email reminders <span class="num">#214</span></div>
+            <div class="gh-state"><span class="open"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5 3.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm0 2.122a2.25 2.25 0 1 0-1.5 0v5.256a2.25 2.25 0 1 0 1.5 0Zm7.25-.372a.75.75 0 0 1 .75.75v4.878a2.25 2.25 0 1 1-1.5 0V5.75a.75.75 0 0 1 .75-.75ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>Open</span><span><b>agent</b> wants to merge 37 commits into <code>main</code> from <code>reminders</code></span></div>
+            <div class="gh-tabs" aria-hidden="true">
+              <span>Conversation <i>2</i></span><span>Commits <i>37</i></span><span>Checks <i>4</i></span><span class="on">Files changed <i>214</i></span>
+            </div>
+            <div class="gh-bar" aria-hidden="true"><span>Changes from all commits</span><span class="gh-total">214 files <b class="add">+10,482</b> <b class="del">−3,117</b></span></div>
           </div>
-          <p class="lost">…and 211 more files</p>
+          <div class="gh-files" aria-hidden="true"><div class="gh-file"><div class="gh-fh"><span class="chev" aria-hidden="true">⌄</span><code>src/reminders.js</code><span class="gh-st"><b class="add">+74 −0</b><span class="blocks" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i></span></span><span class="viewed">Viewed</span></div><div class="gh-diff"><div class="hunk"><span></span><span></span><code>@@ -0,0 +1,74 @@</code></div><div class="ln a"><span class="no">1</span><span class="sg">+</span><code><span class="k">import</span> { sendMail } <span class="k">from</span> <span class="s">'./mailer.js'</span>;</code></div><div class="ln a"><span class="no">2</span><span class="sg">+</span><code><span class="k">import</span> { notes } <span class="k">from</span> <span class="s">'./store.js'</span>;</code></div><div class="ln a"><span class="no">3</span><span class="sg">+</span><code>&nbsp;</code></div><div class="ln a"><span class="no">4</span><span class="sg">+</span><code><span class="c">// Up to three attempts a minute apart; the same key keeps a second email out.</span></code></div><div class="ln a"><span class="no">5</span><span class="sg">+</span><code><span class="k">const</span> ATTEMPTS = <span class="n">3</span>;</code></div><div class="ln a"><span class="no">6</span><span class="sg">+</span><code><span class="k">const</span> PAUSE_MS = <span class="n">60_000</span>;</code></div><div class="ln a"><span class="no">7</span><span class="sg">+</span><code>&nbsp;</code></div><div class="ln a"><span class="no">8</span><span class="sg">+</span><code><span class="k">export</span> <span class="k">function</span> scheduleReminder(note) {</code></div><div class="ln a"><span class="no">9</span><span class="sg">+</span><code>  <span class="k">if</span> (!note.remindAt) <span class="k">return</span>;</code></div><div class="ln a"><span class="no">10</span><span class="sg">+</span><code>  <span class="k">const</span> at = Date.parse(note.remindAt);</code></div><div class="ln a"><span class="no">11</span><span class="sg">+</span><code>  <span class="k">if</span> (Number.isNaN(at) || at &lt;= Date.now()) {</code></div><div class="ln a"><span class="no">12</span><span class="sg">+</span><code>    <span class="k">throw</span> <span class="k">new</span> Error(<span class="s">'remindAt must be a future time with a time zone'</span>);</code></div><div class="ln a"><span class="no">13</span><span class="sg">+</span><code>  }</code></div><div class="ln a"><span class="no">14</span><span class="sg">+</span><code>  note.remindAt = <span class="k">new</span> Date(at).toISOString();</code></div><div class="ln a"><span class="no">15</span><span class="sg">+</span><code>  note.reminderStatus = <span class="s">'scheduled'</span>;</code></div><div class="ln a"><span class="no">16</span><span class="sg">+</span><code>}</code></div><div class="ln a"><span class="no">17</span><span class="sg">+</span><code>&nbsp;</code></div><div class="ln a"><span class="no">18</span><span class="sg">+</span><code><span class="k">export</span> <span class="k">async</span> <span class="k">function</span> tick(now = Date.now()) {</code></div><div class="ln a"><span class="no">19</span><span class="sg">+</span><code>  <span class="k">for</span> (<span class="k">const</span> note <span class="k">of</span> notes.values()) {</code></div><div class="ln a"><span class="no">20</span><span class="sg">+</span><code>    <span class="k">if</span> (note.reminderStatus !== <span class="s">'scheduled'</span>) <span class="k">continue</span>;</code></div><div class="ln a"><span class="no">21</span><span class="sg">+</span><code>    <span class="k">if</span> (Date.parse(note.remindAt) &gt; now) <span class="k">continue</span>;</code></div><div class="ln a"><span class="no">22</span><span class="sg">+</span><code>    <span class="k">await</span> deliver(note);</code></div><div class="ln a"><span class="no">23</span><span class="sg">+</span><code>  }</code></div><div class="ln a"><span class="no">24</span><span class="sg">+</span><code>}</code></div><div class="ln a"><span class="no">25</span><span class="sg">+</span><code>&nbsp;</code></div><div class="ln a"><span class="no">26</span><span class="sg">+</span><code><span class="k">async</span> <span class="k">function</span> deliver(note, attempt = <span class="n">1</span>) {</code></div><div class="ln a"><span class="no">27</span><span class="sg">+</span><code>  <span class="k">try</span> {</code></div><div class="ln a"><span class="no">28</span><span class="sg">+</span><code>    <span class="k">await</span> sendMail({</code></div><div class="ln a"><span class="no">29</span><span class="sg">+</span><code>      to: note.email,</code></div><div class="ln a"><span class="no">30</span><span class="sg">+</span><code>      subject: note.text.split(<span class="s">'\n'</span>)[<span class="n">0</span>],</code></div><div class="ln a"><span class="no">31</span><span class="sg">+</span><code>      text: note.text,</code></div><div class="ln a"><span class="no">32</span><span class="sg">+</span><code>      idempotencyKey: <span class="s">`reminder-${note.id}`</span>,</code></div><div class="ln a"><span class="no">33</span><span class="sg">+</span><code>    });</code></div><div class="ln a"><span class="no">34</span><span class="sg">+</span><code>    note.reminderStatus = <span class="s">'sent'</span>;</code></div><div class="ln a"><span class="no">35</span><span class="sg">+</span><code>    note.remindedAt = <span class="k">new</span> Date().toISOString();</code></div><div class="ln a"><span class="no">36</span><span class="sg">+</span><code>  } <span class="k">catch</span> (error) {</code></div><div class="ln a"><span class="no">37</span><span class="sg">+</span><code>    <span class="k">if</span> (error.temporary &amp;&amp; attempt &lt; ATTEMPTS) {</code></div><div class="ln a"><span class="no">38</span><span class="sg">+</span><code>      setTimeout(() =&gt; deliver(note, attempt + <span class="n">1</span>), PAUSE_MS);</code></div><div class="ln a"><span class="no">39</span><span class="sg">+</span><code>      <span class="k">return</span>;</code></div><div class="ln a"><span class="no">40</span><span class="sg">+</span><code>    }</code></div><div class="ln a"><span class="no">41</span><span class="sg">+</span><code>    note.reminderStatus = <span class="s">'failed'</span>;</code></div><div class="ln a"><span class="no">42</span><span class="sg">+</span><code>    note.reminderError = error.message;</code></div><div class="ln a"><span class="no">43</span><span class="sg">+</span><code>  }</code></div><div class="ln a"><span class="no">44</span><span class="sg">+</span><code>}</code></div></div></div><div class="gh-file"><div class="gh-fh"><span class="chev" aria-hidden="true">⌄</span><code>src/mailer.js</code><span class="gh-st"><b class="add">+70 −0</b><span class="blocks" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i><i class="a"></i></span></span><span class="viewed">Viewed</span></div><div class="gh-diff"><div class="hunk"><span></span><span></span><code>@@ -0,0 +1,70 @@</code></div><div class="ln a"><span class="no">1</span><span class="sg">+</span><code><span class="k">const</span> API = 'https:<span class="c">//api.resend.com/emails';</span></code></div><div class="ln a"><span class="no">2</span><span class="sg">+</span><code>&nbsp;</code></div><div class="ln a"><span class="no">3</span><span class="sg">+</span><code><span class="k">export</span> <span class="k">async</span> <span class="k">function</span> sendMail({ to, subject, text, idempotencyKey }) {</code></div><div class="ln a"><span class="no">4</span><span class="sg">+</span><code>  <span class="k">const</span> key = process.env.RESEND_API_KEY;</code></div><div class="ln a"><span class="no">5</span><span class="sg">+</span><code>  <span class="k">if</span> (!key) {</code></div><div class="ln a"><span class="no">6</span><span class="sg">+</span><code>    console.log(<span class="s">`[mail] to ${to}: ${subject}`</span>);</code></div><div class="ln a"><span class="no">7</span><span class="sg">+</span><code>    <span class="k">return</span>;</code></div><div class="ln a"><span class="no">8</span><span class="sg">+</span><code>  }</code></div><div class="ln a"><span class="no">9</span><span class="sg">+</span><code>  <span class="k">const</span> response = <span class="k">await</span> fetch(API, {</code></div></div></div></div>
+          <p class="gh-more">212 more files not shown · <u>Load diff</u></p>
         </div>
 
         <div class="note hand" aria-hidden="true">read this instead
           <svg class="pen" viewBox="0 0 110 70"><path d="M8 18c22-10 52-6 74 10 8 6 14 14 18 24"/><path d="M92 44l9 10 3-14"/></svg>
         </div>
 
-        <div class="sheet log reveal" aria-label="The decisions in that pull request">
-          <div class="file">decisions/2026-12-17-reminders.md</div>
-          <h3>Email reminders</h3>
-          <p class="task">Task: "when creating a note you can set a time, and at that time the author gets an email"</p>
-          <div class="entry default">
-            <div class="badge">agent's decision</div>
-            <div class="h">Emails go through Resend, not another email service</div>
-            <div class="f"><b>instead</b> SendGrid, Mailgun or our own SMTP server</div>
-          </div>
-          <div class="entry default">
-            <div class="badge">agent's decision</div>
-            <div class="h">Reminders wait in process memory: a restart wipes them</div>
-            <div class="f"><b>instead</b> store them on disk</div>
-          </div>
-          <div class="entry tried">
-            <div class="badge">tested by agent</div>
-            <div class="h">A failed send is retried three times, not just once</div>
-            <div class="f"><b>instead</b> one attempt, so a failure loses the email</div>
+        <div class="mac reveal" aria-label="The same pull request in the Decisions app: three decisions">
+          <div class="mac-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="mac-title">notes<small>branch reminders</small></span></div>
+          <div class="mac-page">
+            <div class="mac-cap">December 17, 2026 at 10:50</div>
+            <h3>Email reminders</h3>
+            <p class="mac-quote">"When creating a note you can set a time, and at that time the author gets an email with the note."</p>
+            <div class="mac-group">Worth a look · 2</div>
+            <div class="mac-card default">
+              <div class="badge">Agent's decision</div>
+              <div class="h">Emails go through Resend, not another email service</div>
+              <div class="f"><b>instead</b><span>SendGrid, Mailgun or our own SMTP server</span></div>
+              <div class="f"><b>basis</b><span>took the first service I knew; didn't compare the others</span></div>
+              <div class="mac-actions"><span class="mbtn">Agree</span><span class="mbtn">Redo…</span></div>
+            </div>
+            <div class="mac-card default">
+              <div class="badge">Agent's decision</div>
+              <div class="h">Reminders wait in process memory: a restart wipes them</div>
+              <div class="f"><b>instead</b><span>store them on disk</span></div>
+              <div class="f"><b>basis</b><span>notes already live in memory, so I did the same</span></div>
+              <div class="mac-actions"><span class="mbtn">Agree</span><span class="mbtn">Redo…</span></div>
+            </div>
+            <div class="mac-group">For the record · 1</div>
+            <div class="mac-card tried">
+              <div class="badge">Tested by agent</div>
+              <div class="h">A failed send is retried three times, not just once</div>
+              <div class="f"><b>instead</b><span>one attempt, so a failure loses the email</span></div>
+            </div>
           </div>
         </div>
       </div>
@@ -456,37 +542,92 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
       <h2 id="how-title" class="reveal">The agent writes it down. <span class="dim">You read it.</span></h2>
       <p class="intro reveal">A folder in your repository, one markdown file per task, written by the agent in the same commit as the code. No server, no account: it travels with the code through every branch and pull request.</p>
 
-      <div class="steps">
-        <div class="step reveal">
-          <span class="n" aria-hidden="true">1</span>
-          <h3>A choice, at the moment it's made</h3>
-          <p>When the agent picks between options and you couldn't have guessed its pick from the task, it adds an entry: the choice as "X, not Y", the alternative it dropped, and what the choice rests on.</p>
-          <div class="mark-line">## Job queue on SQLite, not on Redis<br>instead: Redis<br>basis: agent's decision — SQLite was already in the project</div>
-        </div>
-        <div class="step reveal">
-          <span class="n" aria-hidden="true">2</span>
-          <h3>Every choice says what it stands on</h3>
-          <p>Five kinds of basis. The orange ones were made without you and without a check, so they are the ones to read first.</p>
-          <div class="types">
-            <span class="default">agent's decision</span>
-            <span class="tried">tested by agent</span>
-            <span class="constraint">external constraint</span>
-            <span class="developer">developer's decision</span>
-            <span class="team">team's decision</span>
+      <div class="flow">
+        <article class="row reveal">
+          <div class="txt">
+            <h3>A choice, at the moment it's made</h3>
+            <p>When the agent picks something you couldn't have guessed from the task, it writes it down right then: the choice, the option it dropped, and what the choice rests on.</p>
           </div>
-        </div>
-        <div class="step reveal">
-          <span class="n" aria-hidden="true">3</span>
-          <h3>You answer: agree, or redo</h3>
-          <p>A mark is one line under the entry, committed right away. At the start of its next session the agent asks you what to do with every redo. Once it writes an entry that replaces the old one, the mark closes by itself.</p>
-          <div class="mark-line">mark: redo — Kirill, 2026-12-18: "keep reminders on disk"</div>
-        </div>
-        <div class="step reveal">
-          <span class="n" aria-hidden="true">4</span>
-          <h3>A fresh pair of eyes before merging</h3>
-          <p>Open a new agent session and say "Follow decisions/EDITOR.md". Without the context of the task, it strikes out entries nobody needs and adds the ones the author forgot.</p>
-          <p>A check lists changes that often hide an unrecorded choice: new dependencies, schema changes, settings, deployment, deleted files.</p>
-        </div>
+          <figure class="vis" aria-label="An agent session that adds a decision while it works">
+            <div class="term">
+              <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">claude — notes</span></div>
+              <div class="term-body session">
+                <p><span class="dot-ok">●</span> Picking a mail service for the reminders</p>
+                <p class="mu">  Resend: one HTTP request, no SDK. Didn't compare the others.</p>
+                <p><span class="dot-ok">●</span> Update(<b>decisions/2026-12-17-reminders.md</b>)</p>
+                <p class="add">  + ## Emails go through Resend, not another email service</p>
+                <p class="add">  + instead: SendGrid, Mailgun or our own SMTP server</p>
+                <p class="add">  + basis: agent's decision — the first service I knew</p>
+                <p><span class="dot-ok">●</span> Update(<b>src/mailer.js</b>)</p>
+              </div>
+            </div>
+          </figure>
+        </article>
+
+        <article class="row reveal">
+          <div class="txt">
+            <h3>Every choice says what it stands on</h3>
+            <p>Five kinds of basis. The orange ones were made without you and without a check, so they are the ones to read first.</p>
+          </div>
+          <figure class="vis" aria-label="Five decisions, one of each kind of basis">
+            <div class="kinds">
+              <div class="kind default"><b>Agent's decision</b><span>Job queue on SQLite, not on Redis</span></div>
+              <div class="kind tried"><b>Tested by agent</b><span>Times are kept in UTC, not local time</span></div>
+              <div class="kind constraint"><b>External constraint</b><span>Export stops at 10,000 rows</span></div>
+              <div class="kind developer"><b>Developer's decision</b><span>Drafts stay on the device</span></div>
+              <div class="kind team"><b>Team's decision</b><span>Card payments only, no invoices</span></div>
+              <div class="kinds-note hand" aria-hidden="true">read these first
+                <svg viewBox="0 0 90 50"><path d="M84 8C62 4 34 10 14 34"/><path d="M10 22l3 13 13-3"/></svg>
+              </div>
+            </div>
+          </figure>
+        </article>
+
+        <article class="row reveal">
+          <div class="txt">
+            <h3>You answer: agree, or redo</h3>
+            <p>Agree, or ask for a redo and say what to change. The mark goes into the log in its own commit, and at the start of its next session the agent asks you what to do about it.</p>
+          </div>
+          <figure class="vis" aria-label="A decision with the Redo popover open">
+            <div class="answer">
+              <div class="mac-card default solo">
+                <div class="badge">Agent's decision</div>
+                <div class="h">Reminders wait in process memory: a restart wipes them</div>
+                <div class="f"><b>instead</b><span>store them on disk</span></div>
+                <div class="mac-actions"><span class="mbtn">Agree</span><span class="mbtn pressed">Redo…</span></div>
+              </div>
+              <div class="pop">
+                <div class="pop-h">What should change?</div>
+                <div class="pop-field">Keep reminders on disk, a restart must not lose them<span class="caret"></span></div>
+                <div class="pop-actions"><span class="mbtn">Cancel</span><span class="mbtn blue">Mark</span></div>
+              </div>
+              <div class="commit"><span class="hash">3cf78a3</span>Mark "redo": Reminders wait in process memory…</div>
+            </div>
+          </figure>
+        </article>
+
+        <article class="row reveal">
+          <div class="txt">
+            <h3>A fresh pair of eyes before merging</h3>
+            <p>Open a new agent session and say "Follow decisions/EDITOR.md". Without the task's context it strikes out entries nobody needs, and the check points at changes that often hide a choice nobody wrote down.</p>
+          </div>
+          <figure class="vis" aria-label="The check command lists a new dependency with no entry">
+            <div class="term">
+              <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">Terminal — notes</span></div>
+              <div class="term-body">
+                <p><span class="ps">$</span> node decisions/.tool/decisions.mjs check</p>
+                <p class="b">Decision delta · notes</p>
+                <p class="mu">main → reminders · 37 commits · files changed: 214</p>
+                <p>&nbsp;</p>
+                <p class="b">Possibly decided silently</p>
+                <p><span class="q">?</span> new dependency node-cron <span class="mu">— no entry</span></p>
+                <p><span class="ok">✓</span> new setting RESEND_API_KEY <span class="mu">— mentioned in "Emails go through Resend…"</span></p>
+                <p>&nbsp;</p>
+                <p>Errors: 0, warnings: 0, changes without an entry: 1</p>
+              </div>
+            </div>
+          </figure>
+        </article>
       </div>
     </div>
   </section>
@@ -527,23 +668,17 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
       <div class="split">
         <div class="reveal">
           <h2 id="skills-title">One command, <span class="dim">or just ask Claude.</span></h2>
-          <p class="intro">The skills are plain files in your repository: your agent reads them like any other instructions. They are written in English; the log itself can be kept in English or Russian.</p>
-          <ul class="files">
-            <li><code>decisions/README.md</code><span>the rules the agent follows</span></li>
-            <li><code>decisions/EDITOR.md</code><span>the checklist for a review before merging</span></li>
-            <li><code>decisions/config.json</code><span>the language of the log</span></li>
-            <li><code>decisions/.tool/decisions.mjs</code><span>a small tool to check entries and list redo marks; Node 18, no dependencies</span></li>
-            <li><span><code>AGENTS.md</code>, <code>CLAUDE.md</code></span><span>a short block that points the agent to the rules</span></li>
-          </ul>
+          <p class="intro">The skills are plain files in your repository. Your agent reads them like any other instructions and starts keeping the log.</p>
         </div>
-        <div class="sheet reveal" style="padding: clamp(24px, 3vw, 40px)">
-          <p class="label" style="margin-top:0">In a terminal, inside the project</p>
-          <div class="code cmd"><span class="ps">$ </span><span data-copy>npx github:kirill-dev-pro/agentic-decisions init</span><button class="copy" type="button" aria-label="Copy the command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg></button></div>
-          <p class="fine">Add <code>--journal ru</code> to keep the log in Russian.</p>
-
-          <p class="label">Or paste this into Claude Code</p>
-          <div class="code"><span data-copy>Read https://kirill-dev-pro.github.io/agentic-decisions/install.md and set up Agentic Decisions in this project.</span><button class="copy" type="button" aria-label="Copy the prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg></button></div>
-          <p class="fine">Claude asks which language to keep the log in, installs the skills, commits them, and starts following them.</p>
+        <div class="terms reveal">
+          <div class="term">
+            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">Terminal — your project</span><button class="copy" type="button"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><svg class="i-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Copy</span></button></div>
+            <div class="term-body"><p><span class="ps">$</span> <span data-copy>npx github:kirill-dev-pro/agentic-decisions init</span></p></div>
+          </div>
+          <div class="term claude">
+            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">Claude Code</span><button class="copy" type="button"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg><svg class="i-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Copy</span></button></div>
+            <div class="term-body"><div class="prompt"><span class="ps">&gt;</span><span data-copy>Read https://kirill-dev-pro.github.io/agentic-decisions/install.md and set up Agentic Decisions in this project.</span></div></div>
+          </div>
         </div>
       </div>
     </div>
@@ -552,25 +687,18 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
   <section id="app" class="app" aria-labelledby="app-title">
     <img class="deco cloud-a" src="img/cloud.webp" alt="" width="448" height="294" loading="lazy">
     <div class="wrap">
-      <div class="split top-aligned">
+      <div class="split">
+        <h2 id="app-title" class="reveal">All your projects, <span class="dim">one quiet window.</span></h2>
         <div class="reveal">
-          <h2 id="app-title">All your projects, <span class="dim">one quiet window.</span></h2>
-          <p class="intro">The app reads the logs of all your projects and shows what needs you.</p>
+          <p class="intro">The app reads the logs of all your projects and shows what needs you: what the agent decided on its own, and what waits for the agent.</p>
           <div class="ctas">
             <a class="btn ink" href="https://github.com/kirill-dev-pro/agentic-decisions/releases/latest/download/Decisions.zip"><svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6.5 11 12 16.5 17.5 11"/><path d="M5 20h14"/></svg>Download for Mac</a>
           </div>
-          <p class="meta">Free and open source · macOS 13 or later · signed and notarized · updates itself · English and Russian</p>
+          <p class="meta">Free and open source · macOS 13 or later · updates itself</p>
         </div>
-        <ul class="points reveal">
-          <li><span><b>Worth a look:</b> choices the agent made on its own, with Agree and Redo… on each.</span></li>
-          <li><span><b>Waiting for the agent:</b> what you asked to redo, until the agent replaces it.</span></li>
-          <li><span><b>Branches</b> that aren't merged yet, folded away if you work in one branch.</span></li>
-          <li><span><b>Settings for each project:</b> the log language, and new agent instructions when the app brings them, installed and committed in one click.</span></li>
-        </ul>
       </div>
       <figure class="desk reveal" aria-label="The Decisions app with a task open">
         <img class="win" src="img/app.webp" alt="The Decisions app: a task called Email reminders, with a decision worth a look, one waiting for the agent and one for the record" width="1600" height="1262" loading="lazy">
-        <img class="win settings" src="img/settings.webp" alt="The app's settings for one project: log language and agent instructions" width="1000" height="722" loading="lazy">
       </figure>
     </div>
   </section>
@@ -646,25 +774,40 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
 </footer>
 
 <script>
-  const top = document.querySelector('.top')
-  const onScroll = () => top.toggleAttribute('data-scrolled', scrollY > 24)
+{
+  // "top" is taken by window.top: declaring it again stops the whole script
+  const header = document.querySelector('.top')
+  const onScroll = () => header.toggleAttribute('data-scrolled', scrollY > 24)
   addEventListener('scroll', onScroll, { passive: true })
   onScroll()
 
-  // copy buttons: the command or the prompt next to them
-  for (const button of document.querySelectorAll('.code .copy')) {
-    button.addEventListener('click', async () => {
-      const text = button.parentElement.querySelector('[data-copy]').textContent
-      try {
-        await navigator.clipboard.writeText(text)
-        button.setAttribute('data-done', '')
-        button.setAttribute('aria-label', 'Copied')
-        setTimeout(() => button.removeAttribute('data-done'), 1600)
-      } catch {
-        getSelection().selectAllChildren(button.parentElement.querySelector('[data-copy]'))
-      }
+  // copy buttons: the command or the prompt in the same terminal. The label says Copied right away;
+  // if the clipboard refuses, the text gets selected and the label asks for ⌘C instead.
+  for (const button of document.querySelectorAll('.term .copy')) {
+    const label = button.querySelector('span')
+    const source = button.closest('.term').querySelector('[data-copy]')
+    let timer
+    const show = (text) => {
+      button.setAttribute('data-done', '')
+      label.textContent = text
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        button.removeAttribute('data-done')
+        label.textContent = 'Copy'
+      }, 2000)
+    }
+    button.addEventListener('click', () => {
+      show('Copied')
+      const write = navigator.clipboard?.writeText(source.textContent)
+      if (!write) return fallback()
+      write.catch(fallback)
     })
+    function fallback() {
+      getSelection().selectAllChildren(source)
+      if (!document.execCommand?.('copy')) show('Press ⌘C')
+    }
   }
+}
 </script>
 </body>
 </html>
