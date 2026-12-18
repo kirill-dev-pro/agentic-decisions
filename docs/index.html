@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Decisions: read the decisions, not the diff</title>
+<meta name="description" content="Your coding agent writes down every choice you wouldn't have guessed from the task: what it picked, instead of what, and why. Review a pull request by its decisions, not by ten thousand changed lines.">
+<meta property="og:title" content="Agentic Decisions: read the decisions, not the diff">
+<meta property="og:description" content="A decision log your coding agent keeps in git, a Mac app to read it, and soon a decisions view for GitHub pull requests. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kirill-dev-pro.github.io/agentic-decisions/">
+<meta property="og:site_name" content="Agentic Decisions">
+<meta property="og:image" content="https://kirill-dev-pro.github.io/agentic-decisions/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Read the decisions, not the diff. Agentic Decisions: a decision log your coding agent keeps.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agentic Decisions: read the decisions, not the diff">
+<meta name="twitter:description" content="Your coding agent writes down the choices it makes. You read those instead of the diff. Free and open source.">
+<meta name="twitter:image" content="https://kirill-dev-pro.github.io/agentic-decisions/img/og.jpg">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#f6f0e2">
+<link rel="icon" href="img/icon.png" type="image/png">
+<link rel="preload" href="fonts/Allo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/hero.webp" as="image" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Allo (Josh Puckett, SIL OFL 1.1, fonts/Allo-OFL.txt): one variable font for everything.
+   Headings are sharp (ROND 0), text is friendly (50), an emphasised word is fully rounded (100).
+   The page follows kcrz's Agentic Context: warm paper, pencil and watercolour skies. */
+@font-face {
+  font-family: 'Allo';
+  src: url('fonts/Allo-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --paper: #f6f0e2;
+  --sheet: #fffcf4;
+  --wash: #ece3cf;
+  --ink: #22303a;
+  --ink-soft: #3d4a53;
+  --mute: #6c767b;
+  /* the app's own colour: the orange of its icon, and of "agent's decision" */
+  --accent: #c25a12;
+  --sky: #dcebf3;
+  --default: #b45309;
+  --tried: #1d5fa8;
+  --constraint: #6d4aa8;
+  --developer: #2c7a52;
+  --team: #0f766e;
+  --font: 'Allo', -apple-system, system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --hand: 'Caveat', 'Bradley Hand', cursive;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  color-scheme: only light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font);
+  font-variation-settings: 'ROND' 50;
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+a { color: inherit; }
+h1, h2, h3 { font-variation-settings: 'ROND' 0; }
+em { font-style: normal; font-variation-settings: 'ROND' 100; color: var(--accent); }
+code, kbd, pre, .mono { font-family: var(--mono); font-variation-settings: normal; }
+.wrap { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 56px); }
+
+/* ---------- header ---------- */
+.top { position: fixed; inset: 0 0 auto; z-index: 20; transition: background 0.4s var(--ease); }
+.top[data-scrolled] { background: rgb(246 240 226 / 0.8); backdrop-filter: blur(16px) saturate(1.3); }
+.top .wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 72px; }
+.mark { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-variation-settings: 'ROND' 100; letter-spacing: -0.01em; }
+.mark a { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+.mark img { display: block; width: 22px; height: 22px; border-radius: 50%; }
+.mark .app img { border-radius: 6px; }
+.mark .owner img { box-shadow: 0 0 0 1px rgb(34 48 58 / 0.12); }
+.mark .owner { font-weight: 500; color: var(--ink-soft); }
+.mark .owner:hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.mark .slash { margin-inline: -4px; font-weight: 400; color: var(--mute); }
+.nav { display: flex; gap: 2px; padding: 5px; border-radius: 999px; background: rgb(255 255 255 / 0.5); backdrop-filter: blur(12px); }
+.nav a { padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; transition: background 0.3s var(--ease); }
+.nav a:hover { background: rgb(255 255 255 / 0.85); }
+.top .right { position: relative; justify-self: end; }
+.star-note {
+  position: absolute; top: 46px; right: 34px; display: flex; align-items: flex-end;
+  color: #2c3a44; font-family: var(--hand); font-variation-settings: normal; font-weight: 600;
+  font-size: 25px; line-height: 1; white-space: nowrap; pointer-events: none;
+  transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
+  animation: fade 0.9s var(--ease) 0.9s both;
+}
+.star-note span { display: block; margin: 0 -4px 6px 0; transform: rotate(-5deg); text-shadow: 0 0 10px rgb(246 240 226 / 0.9); }
+.star-note svg { display: block; width: 58px; height: 52px; overflow: visible; }
+.top[data-scrolled] .star-note { opacity: 0; transform: translateY(-6px); }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 10px; height: 50px; padding-inline: 24px; border: 0;
+  border-radius: 999px; font: inherit; font-size: 16px; font-weight: 600; font-variation-settings: 'ROND' 100;
+  text-decoration: none; white-space: nowrap; cursor: pointer; transition: background 0.3s var(--ease);
+}
+.btn.small { height: 40px; padding-inline: 18px; font-size: 14px; }
+.btn.ink { background: var(--ink); color: var(--paper); }
+.btn.ink:hover { background: #33434f; }
+.btn.light { background: rgb(255 255 255 / 0.62); color: var(--ink); backdrop-filter: blur(12px); }
+.btn.light:hover { background: rgb(255 255 255 / 0.88); }
+.btn .arrow { transition: transform 0.4s var(--ease); }
+.btn:hover .arrow { transform: translateX(4px); }
+.btn .down { width: 17px; height: 17px; margin-left: -3px; }
+
+/* ---------- hero: one sheet in hand, the rest of the pages blown away ---------- */
+.hero { position: relative; min-height: 100svh; overflow: clip; isolation: isolate; }
+.hero .art {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  object-fit: cover; object-position: 58% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent);
+  mask-image: linear-gradient(to bottom, #000 86%, transparent);
+  animation: settle 2.6s var(--ease) both;
+}
+.hero .copy { padding-top: calc(72px + clamp(36px, 9vh, 110px)); padding-bottom: 72px; }
+h1 { margin: 0; max-width: 10ch; font-weight: 700; letter-spacing: -0.045em; line-height: 0.92; font-size: clamp(54px, 7.2vw, 118px); }
+h1 .line { display: block; overflow: hidden; padding-bottom: 0.06em; }
+h1 .line > span { display: inline-block; animation: rise 1s var(--ease) both; }
+h1 .line:nth-child(2) > span { animation-delay: 0.12s; }
+.lede {
+  max-width: 35rem; margin: 26px 0 0 -16px; padding: 12px 16px; border-radius: 18px; font-size: clamp(17px, 1.3vw, 19px); color: var(--ink-soft);
+  /* on a pane of the paper: under it the clouds turn into the hills, and both are busy */
+  background: rgb(246 240 226 / 0.66); backdrop-filter: blur(10px);
+  animation: fade 1s var(--ease) 0.3s both;
+}
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; animation: fade 1s var(--ease) 0.42s both; }
+.avail {
+  display: inline-block; margin: 16px 0 0; padding: 6px 14px; border-radius: 999px;
+  background: rgb(246 240 226 / 0.72); backdrop-filter: blur(10px); font-size: 14px; color: var(--ink-soft);
+  animation: fade 1s var(--ease) 0.5s both;
+}
+
+/* ---------- sections ---------- */
+section { padding-block: clamp(80px, 10vw, 140px); }
+h2 { margin: 0; max-width: 16ch; font-weight: 700; letter-spacing: -0.04em; line-height: 0.98; font-size: clamp(42px, 6vw, 88px); }
+h2 .dim { color: var(--mute); }
+.intro { max-width: 36rem; margin: 26px 0 0; font-size: clamp(17px, 1.3vw, 19px); color: var(--ink-soft); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 6vw, 96px); align-items: center; }
+.sheet { border-radius: 22px; background: var(--sheet); box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 30px 80px -30px rgb(60 50 30 / 0.35); }
+.hand { font-family: var(--hand); font-variation-settings: normal; font-weight: 600; }
+.pen path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the problem: a pull request nobody can read, and the three choices in it */
+.versus { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: clamp(28px, 6vw, 110px); align-items: center; margin-top: clamp(56px, 7vw, 96px); }
+.pr { padding: 22px 24px 26px; color: var(--ink-soft); }
+.pr .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 15px; }
+.pr .head b { font-size: 17px; color: var(--ink); font-weight: 700; }
+.pr .stat { font-family: var(--mono); font-size: 13px; }
+.pr .stat .add { color: #2c7a52; }
+.pr .stat .del { color: #b42318; }
+.diff { margin-top: 16px; display: grid; gap: 7px; -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); mask-image: linear-gradient(to bottom, #000 40%, transparent); }
+.diff i { display: block; height: 9px; border-radius: 3px; background: #e4ded0; }
+.diff i.a { background: #cfe7d4; }
+.diff i.d { background: #f3d6d2; }
+.pr .lost { margin: 14px 0 0; font-size: 14px; color: var(--mute); }
+.log { padding: 26px clamp(20px, 2.4vw, 32px) 28px; }
+.log .file { font-family: var(--mono); font-size: 12.5px; color: var(--mute); }
+.log h3 { margin: 6px 0 4px; font-size: clamp(22px, 2vw, 27px); letter-spacing: -0.02em; }
+.log .task { margin: 0 0 6px; color: var(--mute); font-size: 14px; }
+.entry { position: relative; margin-top: 12px; padding: 13px 16px 14px 19px; border-radius: 12px; background: rgb(34 48 58 / 0.045); }
+.entry::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--c); }
+.entry .badge { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c); font-variation-settings: 'ROND' 100; }
+.entry .h { margin: 3px 0 4px; font-weight: 700; font-variation-settings: 'ROND' 0; letter-spacing: -0.01em; line-height: 1.3; }
+.entry .f { font-size: 14px; color: var(--ink-soft); }
+.entry .f b { display: inline-block; min-width: 4.4em; font-weight: 500; color: var(--mute); }
+.default { --c: var(--default); } .tried { --c: var(--tried); } .constraint { --c: var(--constraint); } .developer { --c: var(--developer); } .team { --c: var(--team); }
+.versus .note { position: absolute; left: calc(50% - 4.5vw); top: -34px; width: 190px; color: #2c3a44; font-size: 24px; line-height: 1.05; transform: rotate(-4deg); text-align: center; }
+.versus .note svg { display: block; width: 110px; height: 70px; margin: 2px auto 0; overflow: visible; }
+
+/* how it works */
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(48px, 6vw, 88px) clamp(32px, 6vw, 112px); margin-top: clamp(64px, 8vw, 112px); }
+.step .n {
+  display: block; font-weight: 700; font-variation-settings: 'ROND' 100; line-height: 0.8; letter-spacing: -0.04em;
+  font-size: clamp(96px, 11vw, 160px); color: transparent; -webkit-text-stroke: 1.5px rgb(34 48 58 / 0.42);
+}
+.step h3 { margin: 20px 0 12px; font-size: clamp(24px, 2.2vw, 31px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.step p { margin: 0; max-width: 31rem; color: var(--ink-soft); }
+.step p + p { margin-top: 12px; color: var(--mute); font-size: 15px; }
+.types { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.types span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; background: color-mix(in srgb, var(--c) 12%, transparent); font-size: 14px; font-weight: 600; font-variation-settings: 'ROND' 100; color: color-mix(in srgb, var(--c) 82%, #000); }
+.types span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.mark-line { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--wash); font-family: var(--mono); font-size: 13px; color: var(--ink-soft); overflow-x: auto; white-space: nowrap; }
+
+/* the three things */
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 32px); margin-top: clamp(56px, 7vw, 96px); align-items: start; }
+.thing { position: relative; display: flex; flex-direction: column; min-width: 0; height: 100%; padding: clamp(24px, 2.6vw, 34px); }
+.thing .spot { display: block; width: clamp(150px, 14vw, 200px); height: 120px; object-fit: contain; object-position: left center; margin: -6px 0 12px -6px; }
+.thing .spot.tall { width: 80px; }
+.thing .kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); font-variation-settings: 'ROND' 100; }
+.thing h3 { margin: 6px 0 10px; font-size: clamp(26px, 2.3vw, 34px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.thing p { margin: 0; color: var(--ink-soft); font-size: 16px; }
+.thing .go { margin-top: auto; padding-top: 24px; }
+.soon { display: inline-block; padding: 4px 11px; border-radius: 999px; background: #dcebf3; color: #2a5d7c; font-size: 13px; font-weight: 700; font-variation-settings: 'ROND' 100; }
+
+/* skills: the command and the prompt */
+.skills .split { align-items: start; }
+.code {
+  position: relative; margin-top: 14px; border-radius: 18px; background: var(--ink); padding: 18px 60px 18px 22px;
+  font-family: var(--mono); font-size: 14px; line-height: 1.65; color: #dfe6e9; white-space: pre-wrap;
+}
+.code .ps { color: #ffc27a; user-select: none; }
+/* the command wraps instead of running under the copy button */
+.code.cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .mu { color: #8a9aa3; }
+.code .copy {
+  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px;
+  background: rgb(255 255 255 / 0.08); color: #dfe6e9; cursor: pointer; transition: background 0.3s var(--ease);
+}
+.code .copy:hover { background: rgb(255 255 255 / 0.16); }
+.code .copy[data-done] { color: #9fd18b; }
+.code .copy svg { width: 17px; height: 17px; }
+.label { margin: 30px 0 0; font-weight: 700; font-size: 18px; font-variation-settings: 'ROND' 0; letter-spacing: -0.01em; }
+.label + .fine, .code + .fine { margin: 10px 0 0; font-size: 14px; color: var(--mute); }
+.fine code { font-size: 13px; color: var(--ink-soft); }
+.files { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.files li { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 14px; font-size: 15px; color: var(--ink-soft); }
+.files code { font-size: 13.5px; color: var(--ink); }
+
+/* the app: its own window on the sky */
+.split.top-aligned { align-items: start; }
+.desk {
+  position: relative; margin: clamp(48px, 6vw, 80px) 0 0; padding: clamp(18px, 4vw, 64px) clamp(18px, 4vw, 64px) clamp(18px, 6vw, 96px); border-radius: 26px; overflow: hidden;
+  background: url('img/hero.webp') 30% 18% / 130% auto no-repeat;
+  box-shadow: 0 30px 80px -30px rgb(40 60 80 / 0.45);
+}
+.desk .win { display: block; width: 74%; height: auto; border-radius: 12px; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 24px 60px -12px rgb(30 40 50 / 0.38); }
+.desk .settings { position: absolute; right: clamp(12px, 3vw, 48px); bottom: clamp(12px, 3vw, 48px); width: 40%; }
+.points { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; max-width: 34rem; }
+.points li { display: grid; grid-template-columns: 26px minmax(0, 1fr); color: var(--ink-soft); }
+.points li::before { content: '✓'; font-weight: 700; color: var(--accent); }
+.points b { color: var(--ink); font-weight: 600; }
+.app .ctas { animation: none; }
+.app .meta { margin: 14px 0 0; font-size: 14px; color: var(--mute); }
+
+/* the team, in one boat */
+.team .picture { margin: clamp(48px, 6vw, 80px) 0 0; border-radius: 26px; overflow: hidden; box-shadow: 0 30px 80px -30px rgb(40 60 80 / 0.45); }
+.team .picture img { display: block; width: 100%; height: auto; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 64px); margin-top: clamp(48px, 6vw, 80px); }
+.facts h3 { margin: 0 0 10px; font-size: 21px; font-weight: 700; letter-spacing: -0.015em; }
+.facts p { margin: 0; color: var(--ink-soft); font-size: 16px; }
+.facts code { font-size: 14px; color: var(--ink); }
+
+/* next: the extension */
+.next .split { align-items: center; }
+.lookout { display: block; width: clamp(150px, 18vw, 250px); height: auto; margin-inline: auto; animation: bob 7s ease-in-out infinite; }
+.pane { margin-top: 30px; padding: 0; overflow: hidden; }
+.tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid #e6e0d2; font-size: 14px; color: var(--mute); font-family: -apple-system, system-ui, sans-serif; }
+.tabs span { padding: 12px 12px 10px; border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs span.on { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+.tabs span.on b { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--wash); font-size: 12px; }
+.pane .body { padding: 14px 18px 18px; }
+.pane .entry { margin-top: 10px; }
+.pane .entry .h { font-size: 15px; }
+
+/* ---------- evening: the footer ---------- */
+.evening { position: relative; overflow: hidden; isolation: isolate; color: #fffaf0; padding: clamp(150px, 21vw, 320px) 0 clamp(64px, 8vw, 110px); }
+.evening .art {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%);
+  mask-image: linear-gradient(to bottom, transparent, #000 14%);
+}
+.evening::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to bottom, transparent 18%, rgb(20 28 34 / 0.12) 40%, rgb(20 28 34 / 0.58)); }
+.evening em { color: inherit; }
+.motto { margin: 0; max-width: 13ch; font-weight: 700; font-variation-settings: 'ROND' 0; letter-spacing: -0.045em; line-height: 0.94; font-size: clamp(52px, 8vw, 132px); text-shadow: 0 2px 30px rgb(80 40 30 / 0.45); }
+.evening .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 32px; margin-top: clamp(48px, 6vw, 80px); }
+.evening .links { display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 15px; font-weight: 600; font-variation-settings: 'ROND' 100; }
+.evening .links a { text-decoration: none; opacity: 0.92; }
+.evening .links a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+.evening .btn.ink:hover { background: #121b21; }
+.evening .ctas { margin-top: 0; animation: none; }
+.evening small { display: block; margin-top: 14px; font-size: 13px; opacity: 0.88; }
+.evening .end { display: grid; justify-items: end; gap: 22px; }
+.by { display: inline-block; font-family: var(--hand); font-variation-settings: normal; font-weight: 600; font-size: 28px; line-height: 1; text-decoration: none; transform: rotate(-3deg); text-shadow: 0 2px 16px rgb(80 40 30 / 0.5); }
+.by b { font-weight: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.by:hover b { text-decoration-thickness: 2.5px; }
+
+/* ---------- drawings in the margins ---------- */
+main > section { position: relative; isolation: isolate; overflow-x: clip; }
+.deco { position: absolute; z-index: -1; height: auto; pointer-events: none; user-select: none; }
+.cloud-a { width: clamp(150px, 15vw, 240px); top: clamp(-90px, -5vw, -40px); right: 8%; animation: drift 22s ease-in-out infinite alternate; }
+.plane { width: clamp(170px, 21vw, 320px); top: calc(-1 * clamp(24px, 4vw, 64px)); right: 7%; }
+.cloud-b { width: clamp(220px, 30vw, 470px); top: clamp(20px, 4vw, 60px); right: -3vw; opacity: 0.95; animation: drift 26s ease-in-out infinite alternate-reverse; }
+.birds { width: clamp(70px, 7vw, 110px); top: clamp(24px, 3.5vw, 56px); left: 46%; color: #4b5761; }
+.cloud-c { width: clamp(90px, 9vw, 150px); bottom: clamp(30px, 5vw, 70px); left: 4%; animation: drift 18s ease-in-out infinite alternate; }
+.cloud-d { width: clamp(130px, 14vw, 230px); top: clamp(-40px, -2vw, -10px); left: 38%; animation: drift 24s ease-in-out infinite alternate-reverse; }
+@keyframes bob { 50% { transform: translateY(-14px) rotate(1.5deg); } }
+@keyframes drift { to { transform: translateX(36px); } }
+@keyframes fly { from { transform: translate(18vw, 14px) rotate(1deg); } to { transform: translate(-16vw, -18px) rotate(-2deg); } }
+@supports (animation-timeline: view()) {
+  .plane { animation: fly linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
+}
+
+/* ---------- motion ---------- */
+@keyframes rise { from { transform: translateY(105%); } }
+@keyframes fade { from { opacity: 0; transform: translateY(14px); } }
+@keyframes settle { from { transform: scale(1.05); } }
+@supports (animation-timeline: view()) {
+  .reveal { animation: fade linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+}
+
+/* ---------- small screens ---------- */
+@media (max-width: 960px) {
+  .top .wrap { grid-template-columns: 1fr auto; }
+  .nav { display: none; }
+  .split, .steps, .facts, .trio, .versus { grid-template-columns: minmax(0, 1fr); }
+  .versus .note { position: static; width: auto; margin: -8px auto -4px; }
+  .versus .note svg { transform: rotate(60deg); width: 80px; height: 56px; }
+  .files li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .hero { min-height: 0; background: linear-gradient(to bottom, #cfe2f2, var(--paper) 62%); }
+  .hero .art { position: static; display: block; height: auto; aspect-ratio: 4 / 3.3; object-position: 78% 100%; animation: none; }
+  .hero .copy { padding-top: calc(72px + 28px); padding-bottom: 8px; }
+  .lede { margin-left: 0; background: none; backdrop-filter: none; padding: 0; }
+  .btn { height: 46px; }
+  .mark .owner span, .mark .slash { display: none; }
+  .star-note { right: 26px; top: 44px; font-size: 21px; }
+  .star-note svg { width: 46px; height: 42px; }
+  .desk .settings { display: none; }
+  .desk .win { width: 100%; }
+  .desk { background-size: auto 140%; }
+  .code { font-size: 12.5px; padding-right: 54px; }
+  .code.cmd { white-space: pre-wrap; word-break: break-all; }
+  .mark-line { white-space: normal; }
+  .lookout { width: 130px; }
+  .cloud-a { right: -30px; top: 18px; }
+  .plane { top: -12px; right: 4%; }
+  .cloud-b { top: 8px; right: -60px; }
+  .birds { left: 8%; top: 14px; }
+  .cloud-c, .cloud-d { display: none; }
+  .evening .end { justify-items: start; }
+  .tabs span:not(.on):nth-child(n+3) { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="mark"><a class="owner" href="https://kcrz.dev"><img src="img/kcrz.webp" alt="" width="22" height="22"><span>kcrz</span></a><span class="slash" aria-hidden="true">/</span><a class="app" href="#"><img src="img/icon.png" alt="" width="22" height="22">Agentic Decisions</a></div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#why">Why</a>
+      <a href="#how">How it works</a>
+      <a href="#skills">Skills</a>
+      <a href="#app">App</a>
+      <a href="#next">Next</a>
+    </nav>
+    <div class="right">
+      <a class="btn small light" href="https://github.com/kirill-dev-pro/agentic-decisions"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>GitHub</a>
+      <div class="star-note" aria-hidden="true">
+        <span>Give us a star</span>
+        <svg viewBox="0 0 58 52" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <defs><filter id="pencil"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.6"/></filter></defs>
+          <g filter="url(#pencil)">
+            <path d="M3 44c11 3 24 1 33-7 7-6 11-15 13-26"/>
+            <path d="M3.5 45.5c11 2 23.5 0 32-7.5" opacity=".35"/>
+            <path d="M41 15.5l8-6.5 3 9.6"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="title">
+    <div class="wrap copy">
+      <h1 id="title"><span class="line"><span>Read the decisions,</span></span><span class="line"><span><em>not the diff.</em></span></span></h1>
+      <p class="lede">Agents write code faster than anyone can read it. With Agentic Decisions your agent writes down every choice you wouldn't have guessed from the task: what it picked, instead of what, and why. You review the choices, stay in control, and stay on the same wave as your&nbsp;team.</p>
+      <div class="ctas">
+        <a class="btn ink" href="#skills">Add it to a project <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn light" href="https://github.com/kirill-dev-pro/agentic-decisions/releases/latest/download/Decisions.zip"><svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6.5 11 12 16.5 17.5 11"/><path d="M5 20h14"/></svg>Download for Mac</a>
+      </div>
+      <p class="avail">Free and open source · works with Claude Code, Codex and any agent that reads AGENTS.md</p>
+    </div>
+    <img class="art" src="img/hero.webp" alt="A person lying in the grass under a big summer sky, reading one sheet of paper while a long trail of pages blows away on the wind" width="1500" height="1000" fetchpriority="high">
+  </section>
+
+  <section id="why" aria-labelledby="why-title">
+    <svg class="deco birds" viewBox="0 0 110 60" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 22c5-6 10-7 14-2 4-5 9-4 14 2"/>
+      <path d="M44 10c4-5 8-5 11-1 3-4 7-4 11 1"/>
+      <path d="M58 36c5-6 10-7 14-2 4-5 9-4 14 2" opacity=".85"/>
+      <path d="M86 18c3-4 6-4 8-1 2-3 5-3 8 1" opacity=".7"/>
+    </svg>
+    <div class="wrap">
+      <h2 id="why-title" class="reveal">Ten thousand lines. <span class="dim">Three choices worth&nbsp;knowing.</span></h2>
+      <p class="intro reveal">A teammate's agent opens a pull request with two hundred files in it. Nobody reads all of that, and nobody should have to. What you need to know is where the agent chose something you would not have guessed, and what that choice rests on. That fits on one page.</p>
+
+      <div class="versus">
+        <div class="sheet pr reveal" aria-label="A large pull request">
+          <div class="head"><b>Reminders by email</b><span class="stat">214 files · <span class="add">+10,482</span> <span class="del">−3,117</span></span></div>
+          <div class="diff" aria-hidden="true">
+            <i style="width:62%"></i><i class="a" style="width:88%"></i><i class="a" style="width:74%"></i><i class="d" style="width:52%"></i><i style="width:40%"></i>
+            <i class="a" style="width:94%"></i><i class="a" style="width:68%"></i><i class="a" style="width:81%"></i><i class="d" style="width:60%"></i><i class="a" style="width:72%"></i>
+            <i style="width:46%"></i><i class="a" style="width:90%"></i><i class="a" style="width:58%"></i><i class="d" style="width:77%"></i><i class="a" style="width:66%"></i>
+            <i class="a" style="width:84%"></i><i style="width:38%"></i><i class="a" style="width:79%"></i>
+          </div>
+          <p class="lost">…and 211 more files</p>
+        </div>
+
+        <div class="note hand" aria-hidden="true">read this instead
+          <svg class="pen" viewBox="0 0 110 70"><path d="M8 18c22-10 52-6 74 10 8 6 14 14 18 24"/><path d="M92 44l9 10 3-14"/></svg>
+        </div>
+
+        <div class="sheet log reveal" aria-label="The decisions in that pull request">
+          <div class="file">decisions/2026-12-17-reminders.md</div>
+          <h3>Email reminders</h3>
+          <p class="task">Task: "when creating a note you can set a time, and at that time the author gets an email"</p>
+          <div class="entry default">
+            <div class="badge">agent's decision</div>
+            <div class="h">Emails go through Resend, not another email service</div>
+            <div class="f"><b>instead</b> SendGrid, Mailgun or our own SMTP server</div>
+          </div>
+          <div class="entry default">
+            <div class="badge">agent's decision</div>
+            <div class="h">Reminders wait in process memory: a restart wipes them</div>
+            <div class="f"><b>instead</b> store them on disk</div>
+          </div>
+          <div class="entry tried">
+            <div class="badge">tested by agent</div>
+            <div class="h">A failed send is retried three times, not just once</div>
+            <div class="f"><b>instead</b> one attempt, so a failure loses the email</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-title">
+    <img class="deco cloud-b" src="img/cloud-big.webp" alt="" width="700" height="442" loading="lazy">
+    <img class="deco cloud-c" src="img/cloud-small.webp" alt="" width="312" height="194" loading="lazy">
+    <div class="wrap">
+      <h2 id="how-title" class="reveal">The agent writes it down. <span class="dim">You read it.</span></h2>
+      <p class="intro reveal">A folder in your repository, one markdown file per task, written by the agent in the same commit as the code. No server, no account: it travels with the code through every branch and pull request.</p>
+
+      <div class="steps">
+        <div class="step reveal">
+          <span class="n" aria-hidden="true">1</span>
+          <h3>A choice, at the moment it's made</h3>
+          <p>When the agent picks between options and you couldn't have guessed its pick from the task, it adds an entry: the choice as "X, not Y", the alternative it dropped, and what the choice rests on.</p>
+          <div class="mark-line">## Job queue on SQLite, not on Redis<br>instead: Redis<br>basis: agent's decision — SQLite was already in the project</div>
+        </div>
+        <div class="step reveal">
+          <span class="n" aria-hidden="true">2</span>
+          <h3>Every choice says what it stands on</h3>
+          <p>Five kinds of basis. The orange ones were made without you and without a check, so they are the ones to read first.</p>
+          <div class="types">
+            <span class="default">agent's decision</span>
+            <span class="tried">tested by agent</span>
+            <span class="constraint">external constraint</span>
+            <span class="developer">developer's decision</span>
+            <span class="team">team's decision</span>
+          </div>
+        </div>
+        <div class="step reveal">
+          <span class="n" aria-hidden="true">3</span>
+          <h3>You answer: agree, or redo</h3>
+          <p>A mark is one line under the entry, committed right away. At the start of its next session the agent asks you what to do with every redo. Once it writes an entry that replaces the old one, the mark closes by itself.</p>
+          <div class="mark-line">mark: redo — Kirill, 2026-12-18: "keep reminders on disk"</div>
+        </div>
+        <div class="step reveal">
+          <span class="n" aria-hidden="true">4</span>
+          <h3>A fresh pair of eyes before merging</h3>
+          <p>Open a new agent session and say "Follow decisions/EDITOR.md". Without the context of the task, it strikes out entries nobody needs and adds the ones the author forgot.</p>
+          <p>A check lists changes that often hide an unrecorded choice: new dependencies, schema changes, settings, deployment, deleted files.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="things" aria-labelledby="things-title">
+    <img class="deco plane" src="img/plane.webp" alt="" width="760" height="283" loading="lazy">
+    <div class="wrap">
+      <h2 id="things-title" class="reveal">One idea, <span class="dim">three tools.</span></h2>
+      <div class="trio">
+        <article class="sheet thing reveal">
+          <img class="spot" src="img/notebook.webp" alt="" width="460" height="331" loading="lazy">
+          <span class="kicker">For your agent</span>
+          <h3>The skills</h3>
+          <p>Rules your agent follows to keep the log, a review checklist for a second agent, and a small tool to check entries. One command puts them in a project.</p>
+          <div class="go"><a class="btn small ink" href="#skills">Add to a project <span class="arrow" aria-hidden="true">→</span></a></div>
+        </article>
+        <article class="sheet thing reveal">
+          <img class="spot" src="img/window.webp" alt="" width="560" height="414" loading="lazy">
+          <span class="kicker">For you</span>
+          <h3>The Mac app</h3>
+          <p>Every project's log in one window: what the agent decided on its own, what waits for the agent, and buttons to agree or ask for a redo.</p>
+          <div class="go"><a class="btn small light" href="#app">See the app <span class="arrow" aria-hidden="true">→</span></a></div>
+        </article>
+        <article class="sheet thing reveal">
+          <img class="spot tall" src="img/balloon.webp" alt="" width="420" height="698" loading="lazy">
+          <span class="kicker">For your team · <span class="soon">Coming next</span></span>
+          <h3>The browser extension</h3>
+          <p>A Decisions tab on every GitHub pull request: the diff of the choices made along the way, next to the diff of the code.</p>
+          <div class="go"><a class="btn small light" href="#next">What it will do <span class="arrow" aria-hidden="true">→</span></a></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="skills" class="skills" aria-labelledby="skills-title">
+    <img class="deco cloud-d" src="img/cloud.webp" alt="" width="448" height="294" loading="lazy">
+    <div class="wrap">
+      <div class="split">
+        <div class="reveal">
+          <h2 id="skills-title">One command, <span class="dim">or just ask Claude.</span></h2>
+          <p class="intro">The skills are plain files in your repository: your agent reads them like any other instructions. They are written in English; the log itself can be kept in English or Russian.</p>
+          <ul class="files">
+            <li><code>decisions/README.md</code><span>the rules the agent follows</span></li>
+            <li><code>decisions/EDITOR.md</code><span>the checklist for a review before merging</span></li>
+            <li><code>decisions/config.json</code><span>the language of the log</span></li>
+            <li><code>decisions/.tool/decisions.mjs</code><span>a small tool to check entries and list redo marks; Node 18, no dependencies</span></li>
+            <li><span><code>AGENTS.md</code>, <code>CLAUDE.md</code></span><span>a short block that points the agent to the rules</span></li>
+          </ul>
+        </div>
+        <div class="sheet reveal" style="padding: clamp(24px, 3vw, 40px)">
+          <p class="label" style="margin-top:0">In a terminal, inside the project</p>
+          <div class="code cmd"><span class="ps">$ </span><span data-copy>npx github:kirill-dev-pro/agentic-decisions init</span><button class="copy" type="button" aria-label="Copy the command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg></button></div>
+          <p class="fine">Add <code>--journal ru</code> to keep the log in Russian.</p>
+
+          <p class="label">Or paste this into Claude Code</p>
+          <div class="code"><span data-copy>Read https://kirill-dev-pro.github.io/agentic-decisions/install.md and set up Agentic Decisions in this project.</span><button class="copy" type="button" aria-label="Copy the prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg></button></div>
+          <p class="fine">Claude asks which language to keep the log in, installs the skills, commits them, and starts following them.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="app" class="app" aria-labelledby="app-title">
+    <img class="deco cloud-a" src="img/cloud.webp" alt="" width="448" height="294" loading="lazy">
+    <div class="wrap">
+      <div class="split top-aligned">
+        <div class="reveal">
+          <h2 id="app-title">All your projects, <span class="dim">one quiet window.</span></h2>
+          <p class="intro">The app reads the logs of all your projects and shows what needs you.</p>
+          <div class="ctas">
+            <a class="btn ink" href="https://github.com/kirill-dev-pro/agentic-decisions/releases/latest/download/Decisions.zip"><svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6.5 11 12 16.5 17.5 11"/><path d="M5 20h14"/></svg>Download for Mac</a>
+          </div>
+          <p class="meta">Free and open source · macOS 13 or later · signed and notarized · updates itself · English and Russian</p>
+        </div>
+        <ul class="points reveal">
+          <li><span><b>Worth a look:</b> choices the agent made on its own, with Agree and Redo… on each.</span></li>
+          <li><span><b>Waiting for the agent:</b> what you asked to redo, until the agent replaces it.</span></li>
+          <li><span><b>Branches</b> that aren't merged yet, folded away if you work in one branch.</span></li>
+          <li><span><b>Settings for each project:</b> the log language, and new agent instructions when the app brings them, installed and committed in one click.</span></li>
+        </ul>
+      </div>
+      <figure class="desk reveal" aria-label="The Decisions app with a task open">
+        <img class="win" src="img/app.webp" alt="The Decisions app: a task called Email reminders, with a decision worth a look, one waiting for the agent and one for the record" width="1600" height="1262" loading="lazy">
+        <img class="win settings" src="img/settings.webp" alt="The app's settings for one project: log language and agent instructions" width="1000" height="722" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section id="team" class="team" aria-labelledby="team-title">
+    <div class="wrap">
+      <h2 id="team-title" class="reveal">Stay on the <em>same wave.</em></h2>
+      <p class="intro reveal">The log lives in git, next to the code, so the whole team reads the same thing. A teammate's pull request comes with the choices made along the way: read them, agree or ask for a redo, and merge without opening ten thousand lines.</p>
+      <figure class="picture reveal"><img src="img/team.webp" alt="Four friends in a small sailboat on a gentle swell under big summer clouds, looking at one sheet of paper" width="1600" height="900" loading="lazy"></figure>
+      <div class="facts">
+        <div class="reveal">
+          <h3>Who decided, and where</h3>
+          <p>A team's decision names who said it, when and where: a call, a chat, a document. A developer's decision quotes their words.</p>
+        </div>
+        <div class="reveal">
+          <h3>Honest by design</h3>
+          <p>"Agent's decision" is a full answer: the agent picked without comparing. It isn't dressed up as a test or a constraint, so you know exactly what to check.</p>
+        </div>
+        <div class="reveal">
+          <h3>Your language</h3>
+          <p>The rules for agents are always English. The log is kept in the project's own language, set in <code>decisions/config.json</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="next" class="next" aria-labelledby="next-title">
+    <img class="deco cloud-c" src="img/cloud-small.webp" alt="" width="312" height="194" loading="lazy">
+    <div class="wrap">
+      <div class="split">
+        <div class="reveal">
+          <span class="soon">Coming next</span>
+          <h2 id="next-title" style="margin-top:18px">The decisions view <span class="dim">for GitHub.</span></h2>
+          <p class="intro">A browser extension that adds a Decisions tab to a pull request. If the repository keeps a log, you see the diff of the decisions: what was chosen in this branch, what replaced what, and which choices the agent made on its own.</p>
+          <div class="sheet pane" aria-hidden="true">
+            <div class="tabs"><span>Conversation</span><span>Commits</span><span>Files changed</span><span class="on">Decisions <b>3</b></span></div>
+            <div class="body">
+              <div class="entry default"><div class="badge">agent's decision · new</div><div class="h">Emails go through Resend, not another email service</div></div>
+              <div class="entry developer"><div class="badge">developer's decision · replaces one</div><div class="h">Reminders are stored on disk, not in process memory</div></div>
+            </div>
+          </div>
+        </div>
+        <img class="lookout reveal" src="img/balloon.webp" alt="" width="420" height="698" loading="lazy">
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="evening" aria-label="Agentic Decisions">
+  <img class="art" src="img/evening.webp" alt="" width="1600" height="900" loading="lazy">
+  <div class="wrap">
+    <p class="motto">Don't read the code.<br><em>Read the decisions.</em></p>
+    <div class="row">
+      <div>
+        <div class="ctas">
+          <a class="btn ink" href="#skills">Add it to a project <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn light" href="https://github.com/kirill-dev-pro/agentic-decisions/releases/latest/download/Decisions.zip">Download for Mac</a>
+        </div>
+        <small>Free and open source, MIT license. The skills, a Mac app in Swift, and a browser extension next.</small>
+      </div>
+      <div class="end">
+        <nav class="links" aria-label="Footer">
+          <a href="#how">How it works</a>
+          <a href="#skills">Skills</a>
+          <a href="#app">App</a>
+          <a href="https://github.com/kirill-dev-pro/agentic-decisions">GitHub</a>
+          <a href="https://github.com/kirill-dev-pro/agentic-decisions/blob/main/LICENSE">MIT license</a>
+        </nav>
+        <a class="by" href="https://kcrz.dev">made by <b>kcrz</b></a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const top = document.querySelector('.top')
+  const onScroll = () => top.toggleAttribute('data-scrolled', scrollY > 24)
+  addEventListener('scroll', onScroll, { passive: true })
+  onScroll()
+
+  // copy buttons: the command or the prompt next to them
+  for (const button of document.querySelectorAll('.code .copy')) {
+    button.addEventListener('click', async () => {
+      const text = button.parentElement.querySelector('[data-copy]').textContent
+      try {
+        await navigator.clipboard.writeText(text)
+        button.setAttribute('data-done', '')
+        button.setAttribute('aria-label', 'Copied')
+        setTimeout(() => button.removeAttribute('data-done'), 1600)
+      } catch {
+        getSelection().selectAllChildren(button.parentElement.querySelector('[data-copy]'))
+      }
+    })
+  }
+</script>
+</body>
+</html>
