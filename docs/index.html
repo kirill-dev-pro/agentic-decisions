@@ -174,6 +174,10 @@ h2 .dim { color: var(--mute); }
 .thing { position: relative; display: flex; flex-direction: column; min-width: 0; height: 100%; padding: clamp(24px, 2.6vw, 34px); }
 .thing .spot { display: block; width: clamp(150px, 14vw, 200px); height: 120px; object-fit: contain; object-position: left center; margin: -6px 0 12px -6px; }
 .thing .spot.tall { width: 80px; }
+/* the app's icon the way Launchpad shows it: the tile with its shadow and the name under it */
+.thing .launcher { display: inline-grid; justify-items: center; align-content: center; gap: 9px; height: 120px; margin: -6px 0 12px 4px; align-self: flex-start; }
+.thing .launcher img { width: 86px; height: 86px; filter: drop-shadow(0 8px 12px rgb(80 50 10 / 0.25)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.18)); }
+.thing .launcher span { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-variation-settings: normal; letter-spacing: 0; font-size: 13px; color: var(--ink-soft); }
 .thing .kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); font-variation-settings: 'ROND' 100; }
 .thing h3 { margin: 6px 0 10px; font-size: clamp(26px, 2.3vw, 34px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
 .thing p { margin: 0; color: var(--ink-soft); font-size: 16px; }
@@ -645,7 +649,7 @@ main > section { position: relative; isolation: isolate; overflow-x: clip; }
           <div class="go"><a class="btn small ink" href="#skills">Add to a project <span class="arrow" aria-hidden="true">→</span></a></div>
         </article>
         <article class="sheet thing reveal">
-          <img class="spot" src="img/window.webp" alt="" width="560" height="414" loading="lazy">
+          <div class="launcher" aria-hidden="true"><img src="img/icon.png" alt="" width="256" height="256" loading="lazy"><span>Decisions</span></div>
           <span class="kicker">For you</span>
           <h3>The Mac app</h3>
           <p>Every project's log in one window: what the agent decided on its own, what waits for the agent, and buttons to agree or ask for a redo.</p>
