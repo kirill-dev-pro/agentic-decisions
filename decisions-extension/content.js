@@ -406,7 +406,7 @@
       el(
         'footer',
         { class: 'ad-foot' },
-        el('a', { href: 'https://kirill-dev-pro.github.io/agentic-decisions/', target: '_blank', rel: 'noopener' }, TEXT.about),
+        el('a', { href: 'https://agentic-decisions.kcrz.dev/', target: '_blank', rel: 'noopener' }, TEXT.about),
         el('span', {}, ` · ${report.dir}/ @ `, el('code', {}, result.headSha.slice(0, 7))),
       ),
     ];

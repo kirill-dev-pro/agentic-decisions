@@ -4,7 +4,7 @@
 
 A decision log for working with coding agents. While it writes code, the agent records every choice a person wouldn't have guessed from the task: what was chosen, instead of what, and what the choice is based on. The project owner reads the log instead of the diff and sees right away which decisions the agent made on its own, without comparing options or asking anyone.
 
-The name is a working title. Site: https://kirill-dev-pro.github.io/agentic-decisions/
+The name is a working title. Site: https://agentic-decisions.kcrz.dev/
 
 ![The Mac app: a task with one decision worth a look, one marked for redo, and one for the record](decisions-app/screenshot.png)
 
@@ -48,7 +48,7 @@ Requires Node 18 or later. No dependencies. In the project folder:
 npx github:kirill-dev-pro/agentic-decisions init
 ```
 
-Or ask Claude Code: "Read https://kirill-dev-pro.github.io/agentic-decisions/install.md and set up Agentic Decisions in this project."
+Or ask Claude Code: "Read https://agentic-decisions.kcrz.dev/install.md and set up Agentic Decisions in this project."
 
 From a clone, the same is `node decisions-kit/decisions.mjs init /path/to/project`.
 
