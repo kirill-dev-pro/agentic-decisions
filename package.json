@@ -4,7 +4,7 @@
   "description": "A decision log for coding agents: what was chosen, instead of what, and what the choice is based on.",
   "license": "MIT",
   "author": "kcrz (https://kcrz.dev)",
-  "homepage": "https://kirill-dev-pro.github.io/agentic-decisions/",
+  "homepage": "https://agentic-decisions.kcrz.dev/",
   "repository": "github:kirill-dev-pro/agentic-decisions",
   "type": "module",
   "bin": {
